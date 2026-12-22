@@ -33,4 +33,4 @@ Aplikasi membuka https://thecosmic.my.id di WebView utama. Ketuk kartu profil un
 
 Dibutuhkan Android 9+ dan Android System WebView yang mendukung MULTI_PROFILE dan WEB_MESSAGE_LISTENER. Tanpa keduanya aplikasi berhenti. Login Google, tautan email, unggah, dan situs eksternal bisa dibatasi di WebView. Browser biasa tidak dapat menggunakan pemisahan ini. Periksa dua profil dengan akun berbeda sebelum penggunaan rutin.
 
-Workflow Cosmic Android membangun APK release tanpa tanda tangan. Gunakan kunci Android pribadi yang sama untuk menandatangani setiap pembaruan. Jangan masukkan kunci ke repo.
+Workflow Cosmic Android membuat dan memverifikasi APK uji dengan kunci sementara baru di setiap build. Build berbeda memerlukan instal ulang yang menghapus sesi lokal. Gunakan kunci Android pribadi yang sama untuk menandatangani setiap pembaruan. Jangan masukkan kunci ke repo.
