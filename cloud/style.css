@@ -1,0 +1,31 @@
+main.wide{width:min(680px,94vw)}
+main[aria-busy]{pointer-events:none;user-select:none}
+.remember{display:flex;gap:8px;align-items:center;margin:0 0 20px;cursor:pointer}
+.remember input{flex:none;accent-color:#9be7ff;width:18px;height:18px}
+.plain,.card{background:none;color:#aee8ff;font-size:14px;padding:12px}
+.plain:hover,.card:hover,.card:focus-visible{background:#aee8ff13}
+.picker{text-align:center}
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:16px}
+.card{width:132px;overflow-wrap:anywhere;color:white;align-self:flex-start}
+i{height:78px;width:78px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;font:300 36px system-ui;border:1px dashed #99c9ee77;color:#aaeaff}
+.planet{border:0;background:radial-gradient(circle at 28% 20%,#ffffff99,transparent 30%,#06072133 50%,#03051ee0 85%),repeating-linear-gradient(22deg,#43c5fb,#428be8 13%,#75eeff 18%,#3285e4 28%);box-shadow:inset 2px 1px 5px #cffaff,0 3px 16px #53beff26}
+.p1{filter:hue-rotate(65deg)}.p2{filter:hue-rotate(185deg)}.p3{filter:hue-rotate(-50deg)}.p4{filter:hue-rotate(155deg)}.p5{filter:hue-rotate(205deg)}.p6{filter:hue-rotate(115deg)}.p7{filter:saturate(.16) brightness(1.3)}
+fieldset{display:grid;grid-template-columns:repeat(4,1fr);border:0;margin:16px 0;padding:8px 0;gap:14px 4px}
+fieldset label{position:relative;cursor:pointer}
+fieldset input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+fieldset input:checked+i,fieldset input:focus-visible+i{outline:2px solid white;outline-offset:4px}
+fieldset i,.toolbar i{width:42px;height:42px;margin:0 auto}
+.toolbar{display:flex;align-items:center;gap:10px}
+.toolbar strong{flex:1;overflow-wrap:anywhere}
+.toolbar button,#links button{width:auto;margin-left:auto;flex:none}
+.room h1{font-size:26px;margin:22px 0 0}
+#rename{padding-left:0;width:auto;margin-bottom:14px}
+.room label{display:block;font-size:16px;font-weight:700}
+textarea{background:#060a1c;border:1px solid #394466;color:white;width:100%;border-radius:14px;resize:vertical;min-height:150px;font:16px/1.5 system-ui;padding:14px;margin:10px 0}
+textarea:focus{outline:1px solid #92deff}
+#links{display:grid;grid-template-columns:1fr auto;align-items:center}
+a{color:#b9eaff;text-decoration:none;overflow-wrap:anywhere;padding:10px 0}
+#links button{font-size:22px}
+#logout{border-top:1px solid #ffffff22;border-radius:0;margin-top:12px}
+.room p{color:#b1d9f6}
+@media(max-width:540px){main,main.wide{padding:24px 18px 14px;margin:90px auto 30px}.card{width:44%;padding:10px 4px}.toolbar button{padding:12px 4px}header{top:18px}.grid{gap:6px}}

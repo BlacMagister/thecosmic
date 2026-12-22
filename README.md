@@ -18,3 +18,11 @@ Browser membuka pesan AES-256-GCM dengan kunci dari PBKDF2-SHA256 (600.000 itera
 GitHub Pages tetap menjalankan versi terenkripsi terpisah tanpa akses D1. Pesan lama tidak dipindahkan otomatis. Setelah Worker terverifikasi, nonaktifkan workflow Pages dan batalkan publikasi Pages jika versi lama sudah tidak diperlukan.
 
 Untuk pengujian lokal gunakan Node.js 24, jalankan `npm ci`, isi `.dev.vars` dengan COSMIC_PASSWORD khusus pengujian lalu jalankan `npm run dev`. Uji paket dengan `npx wrangler deploy --dry-run`.
+
+### Profil di Worker
+
+Setelah update, login ulang sekali. Pilih **Ingat perangkat ini** hanya di browser pribadi. Cookie HttpOnly berlaku hingga 400 hari dan diperpanjang saat ada aktivitas setelah satu jam. Tanpa centang, sesi maksimal satu jam. Kunci kembali mencabut sesi browser dan menutup tampilan di semua tab pada alamat yang sama. Alamat domain berbeda memakai cookie terpisah.
+
+Semua profil berbagi satu kunci. Setiap tab memilih profil sendiri. Pesan lama disalin ke Utama saat login pertama. Catatan dan tautan tersimpan di D1. Saat dua tab mengedit versi yang sama, perubahan kedua ditolak. Salin dulu perubahan lokal sebelum memuat ulang. Tunggu status Tersimpan sebelum menutup tab.
+
+Uji pada D1 lokal khusus tes dengan `npm run dev` di port 8787 dan `TEST_PASSWORD` sesuai kata sandi lokal. Jalankan `node tests/profiles.mjs`. Tes menambah profil dan mengubah pesan Utama lokal.
