@@ -1,0 +1,26 @@
+name: VPS integration
+on:
+  push:
+    paths: ['vps/**', '.github/workflows/vps.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t cosmic vps
+      - name: Test Linux browser isolation
+        run: |
+          docker run --rm --init --shm-size=384m --entrypoint sh cosmic -ec '
+            for id in 1 2 1; do
+              /launch "$id"
+              sleep 5
+              test -S /tmp/orbit.sock
+              pgrep -u "$((10000+id))" -x firefox-esr
+              test -e "/profiles/$id/firefox/places.sqlite"
+              /launch stop
+              test ! -e /tmp/orbit.sock
+            done'

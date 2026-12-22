@@ -26,11 +26,3 @@ Setelah update, login ulang sekali. Pilih **Ingat perangkat ini** hanya di brows
 Semua profil berbagi satu kunci. Setiap tab memilih profil sendiri. Pesan lama disalin ke Utama saat login pertama. Catatan dan tautan tersimpan di D1. Saat dua tab mengedit versi yang sama, perubahan kedua ditolak. Salin dulu perubahan lokal sebelum memuat ulang. Tunggu status Tersimpan sebelum menutup tab.
 
 Uji pada D1 lokal khusus tes dengan `npm run dev` di port 8787 dan `TEST_PASSWORD` sesuai kata sandi lokal. Jalankan `node tests/profiles.mjs`. Tes menambah profil dan mengubah pesan Utama lokal.
-
-### Pendamping Android
-
-Aplikasi membuka https://thecosmic.my.id di WebView utama. Ketuk kartu profil untuk membuka https://claude.ai di WebView dengan profil penyimpanan tersendiri. Kembali lewat tombol atas untuk memilih profil lain. Sesi Claude tetap di Android. Kunci The Cosmic tidak mengeluarkan akun Claude. Jangan berbagi akses perangkat atau kunci utama.
-
-Dibutuhkan Android 9+ dan Android System WebView yang mendukung MULTI_PROFILE dan WEB_MESSAGE_LISTENER. Tanpa keduanya aplikasi berhenti. Login Google, tautan email, unggah, dan situs eksternal bisa dibatasi di WebView. Browser biasa tidak dapat menggunakan pemisahan ini. Periksa dua profil dengan akun berbeda sebelum penggunaan rutin.
-
-Workflow Cosmic Android membuat dan memverifikasi APK uji dengan kunci sementara baru di setiap build. Build berbeda memerlukan instal ulang yang menghapus sesi lokal. Gunakan kunci Android pribadi yang sama untuk menandatangani setiap pembaruan. Jangan masukkan kunci ke repo.
