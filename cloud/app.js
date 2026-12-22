@@ -108,7 +108,7 @@ function picker(data){
     b.className='card'
     b.innerHTML=planet(profile.avatar)
     b.append(profile.name)
-    b.onclick=()=>editing?editor(data,profile):run(()=>enter(profile.id))
+    b.onclick=()=>editing?editor(data,profile):run(()=>enter(profile.id,true))
     $('.grid').append(b)
   }
   $('.grid').insertAdjacentHTML('beforeend','<button class="card" id="add"><i>+</i>Tambah profil</button>')
@@ -155,7 +155,7 @@ async function flush(){
     if(!c.dirty)notice('Tersimpan')
   }
 }
-async function enter(profile){
+async function enter(profile,launch=false){
   const c=await api('open',{profile})
   current=c
   sessionStorage.setItem('orbit.profile',profile)
@@ -169,6 +169,16 @@ async function enter(profile){
     <div><input required maxlength="2048" inputmode="url" aria-label="Alamat situs" placeholder="https://…"></div><button>Simpan tautan</button></form>
     <section id="links"></section>${footer}`
   $('strong').textContent=c.name
+  const bridge=window.CosmicAndroid
+  if(bridge && typeof bridge.postMessage==='function'){
+    const button=document.createElement('button')
+    button.textContent='Buka Claude ↗'
+    button.onclick=()=>run(async()=>{
+      await flush()
+      if(c===current)bridge.postMessage(String(c.id))
+    })
+    $('.toolbar').after(button)
+  }
   $('h1').textContent=c.message
   $('#rename').onclick=()=>{
     const value=prompt('Pesan sambutan',c.message)?.trim()
@@ -207,6 +217,7 @@ async function enter(profile){
   }
   $('#switch').onclick=()=>run(async()=>{await flush();picker(await api('list'))})
   wireLock()
+  if(launch && typeof bridge?.postMessage==='function')bridge.postMessage(String(c.id))
 }
 addEventListener('beforeunload',e=>{if(current?.dirty||current?.pending){e.preventDefault();e.returnValue=true}})
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
