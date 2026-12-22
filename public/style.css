@@ -1,0 +1,20 @@
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 115%,#41649c 0,#242451 39%,transparent 70%),#050818;color:#f5f6ff;font:16px system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;position:relative;isolation:isolate;overflow-x:hidden}
+canvas{position:fixed;inset:0;z-index:-3}
+body:before,body:after{content:"";position:fixed;border-radius:50%;z-index:-2}
+body:before{width:170vmax;height:170vmax;left:calc(50% - 85vmax);top:81vh;background:linear-gradient(#416092,#141734 2%,#060817 7%);box-shadow:0 -1px 3px white,0 -4px 12px #81dfff,0 -12px 60px #538dff,inset 0 5px 12px #acddff}
+body:after{width:clamp(80px,14vw,230px);aspect-ratio:1;right:7%;top:12%;background:radial-gradient(circle at 75% 20%,#07091dfc 35%,transparent 80%),repeating-linear-gradient(25deg,#7666ad,#bca3eb 6%,#6861a1 11%);box-shadow:inset 4px -3px 8px #c9deff,0 0 45px #8177ff36}
+header{position:absolute;top:24px;left:5%;display:flex;align-items:center;gap:12px;letter-spacing:4px;font-size:13px;font-weight:700}
+main{width:min(410px,90vw);margin:110px auto;padding:38px 34px 24px;background:linear-gradient(145deg,#151c37ee,#0b1025eb);border:1px solid #a9c5ff40;border-radius:26px;box-shadow:0 20px 70px #03061780}
+small{color:#9be7ff;letter-spacing:3px;font-size:11px;font-weight:bold}
+h1{font-size:clamp(28px,5vw,38px);letter-spacing:-1.5px;line-height:1.15;margin:14px 0 32px;overflow-wrap:anywhere}
+label{font-size:14px}
+div{display:flex;background:#05091a;border:1px solid #404962;border-radius:12px;margin:9px 0 18px}
+div:focus-within{border-color:#91eaff}
+input,button{font:inherit;border:none;padding:15px;border-radius:11px}
+input{background:none;color:white;outline:none;min-width:0;flex:1}
+button{background:linear-gradient(110deg,#99ecff,#b4afff);color:#09102a;font-weight:650;cursor:pointer;width:100%}
+button:hover{filter:brightness(1.12)}
+div button{width:auto;font-size:13px;background:none;color:#abe5ff}
+span{float:right}
+p{font-size:14px;min-height:20px;margin:12px 0 0;color:#ffc6bb}
