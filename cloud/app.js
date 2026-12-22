@@ -18,7 +18,11 @@ function draw() {
 }
 draw()
 addEventListener('resize',draw)
+let desktop
+function closeDesktop(){desktop?.();desktop=null}
+addEventListener('pagehide',closeDesktop)
 function lock(){
+  closeDesktop()
   current=null; clearTimeout(delay); clearTimeout(expiry); sessionStorage.removeItem("orbit.profile"); screen.className=""
   screen.innerHTML = `<small>✦ &nbsp; AKSES PRIBADI</small>
     <h1>Masuk ke orbit</h1>
@@ -62,7 +66,7 @@ function notice(text){const p=$('[role=status]');if(p)p.textContent=text}
 async function api(action,body={}){
   const res=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({...body,tab}),signal:AbortSignal.timeout(15000)})
-  if(res.status===401&&action!=='login'){lock();throw Error('Masuk untuk membuka profil.')}
+  if(res.status===401&&action!=='login'&&action!=='pair'){lock();throw Error('Masuk untuk membuka profil.')}
   if(!res.ok) throw Error(({
     400:'Periksa isian dan panjang catatan.',
     401:'Kata sandi salah.',
@@ -85,7 +89,7 @@ async function run(fn){
   screen.setAttribute('aria-busy','true')
   screen.inert=true
   try{await fn()}catch(e){notice(e.message)}
-  finally{busy=false;screen.inert=false;screen.removeAttribute('aria-busy')}
+  finally{busy=false;screen.inert=!!desktop;screen.removeAttribute('aria-busy')}
 }
 function wireLock(){
   $('#logout').onclick=()=>run(async()=>{
@@ -108,7 +112,7 @@ function picker(data){
     b.className='card'
     b.innerHTML=planet(profile.avatar)
     b.append(profile.name)
-    b.onclick=()=>editing?editor(data,profile):run(()=>enter(profile.id))
+    b.onclick=()=>editing?editor(data,profile):run(()=>enter(profile.id,true))
     $('.grid').append(b)
   }
   $('.grid').insertAdjacentHTML('beforeend','<button class="card" id="add"><i>+</i>Tambah profil</button>')
@@ -155,13 +159,19 @@ async function flush(){
     if(!c.dirty)notice('Tersimpan')
   }
 }
-async function enter(profile){
+async function enter(profile,launch=false){
   const c=await api('open',{profile})
   current=c
   sessionStorage.setItem('orbit.profile',profile)
   c.content={notes:'',links:[],...JSON.parse(c.content)}
   screen.className='wide room'
   screen.innerHTML=`<section class="toolbar">${planet(c.avatar)}<strong></strong><button class="plain" id="switch">Ganti profil</button></section>
+    <button id="browser">Buka Claude di VPS ↗</button>
+    <details id="pair"><summary>Hubungkan VPS</summary>
+      Gunakan kode dari terminal VPS milikmu. Mengganti koneksi akan memutus VPS sebelumnya.
+      <form id="binding"><div><input type="password" required minlength="64" maxlength="64" placeholder="Kode VPS" aria-label="Kode VPS" autocomplete="off"></div>
+      <div><input type="password" required placeholder="Kata sandi The Cosmic" aria-label="Kata sandi The Cosmic" autocomplete="off"></div>
+      <button>Hubungkan</button><p role="alert"></p></form></details>
     <h1></h1><button class="plain" id="rename">Ubah sambutan</button>
     <label for="notes">Catatan</label><textarea id="notes" maxlength="30000" placeholder="Tulis sesuatu…"></textarea>
     <section class="toolbar"><b>Tautan favorit</b><button class="plain" id="plus">+ Tambah</button></section>
@@ -193,7 +203,7 @@ async function enter(profile){
     })
   }
   links()
-  const form=$('form')
+  const form=$('form[hidden]')
   $('#plus').onclick=()=>{form.hidden=!form.hidden;$('#plus').textContent=form.hidden?'+ Tambah':'Batal'}
   form.onsubmit=e=>{
     e.preventDefault()
@@ -207,6 +217,31 @@ async function enter(profile){
   }
   $('#switch').onclick=()=>run(async()=>{await flush();picker(await api('list'))})
   wireLock()
+  async function browse(auto=false){
+    await flush()
+    const state=await api('status')
+    if(current!==c)return
+    if(!state.online){
+      if(!auto){$('#pair').open=true;notice('VPS belum tersambung.')}
+      return
+    }
+    if(state.busy)return notice('Browser aktif di tab lain. Tekan Kembali di tab itu dahulu.')
+    const {show}=await import('./desktop.js')
+    if(current===c)desktop=show(c,tab,closeDesktop)
+  }
+  $('#browser').onclick=()=>run(()=>browse())
+  $('#binding').onsubmit=e=>{
+    e.preventDefault()
+    const form=e.target
+    run(async()=>{
+      try{
+        await api('pair',{key:form.elements[0].value.trim(),password:form.elements[1].value})
+        form.querySelector('p').textContent='Kode tersimpan. Tunggu sekitar 15 detik lalu tekan Buka Claude.'
+      }catch(err){form.querySelector('p').textContent=err.message}
+      finally{form.reset()}
+    })
+  }
+  if(launch)await browse(true)
 }
 addEventListener('beforeunload',e=>{if(current?.dirty||current?.pending){e.preventDefault();e.returnValue=true}})
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

@@ -1,4 +1,5 @@
 import {schema,listSQL} from './profiles.js'
+export {Relay} from './relay.js'
 const encoder = new TextEncoder()
 const cookie = "__Host-orbit2"
 const ttl = 400*86400
@@ -17,16 +18,27 @@ async function hash(value) {
 async function handle(req,env) {
   const url = new URL(req.url)
   const path = url.pathname
-  if(!['/api/login','/api/logout','/api/room','/api/list','/api/open','/api/create','/api/edit'].includes(path)) return reply(404)
-  if(req.method!=='POST' || req.headers.get('Origin')!==url.origin ||
-     req.headers.get('Content-Type')!=='application/json') return reply(403)
+  const ws=req.headers.get('Upgrade')?.toLowerCase()==='websocket'
+  const relay=()=>env.RELAY.get(env.RELAY.idFromName('owner'))
+  if(path==='/api/agent'&&ws){
+    const auth=req.headers.get('Authorization')||''
+    if(!/^Bearer [a-f0-9]{64}$/.test(auth))return reply(401)
+    const key=await env.DB.prepare('SELECT 1 FROM browser_key WHERE id=1 AND digest=?').bind(await hash(auth.slice(7))).first()
+    if(!key)return reply(401)
+    return relay().fetch('https://relay/agent',{headers:{Upgrade:'websocket'}})
+  }
+  if(!['/api/login','/api/logout','/api/room','/api/list','/api/open','/api/create','/api/edit','/api/remote','/api/pair','/api/status'].includes(path)) return reply(404)
+  if(req.headers.get('Origin')!==url.origin)return reply(403)
+  if(path==='/api/remote'?!ws:(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json')) return reply(403)
   if(!env.DB || !env.COSMIC_PASSWORD || env.COSMIC_PASSWORD.length<16) return reply(503)
-  if(path==='/api/login'){
+  if(path==='/api/login'||path==='/api/pair'){
     const check = await env.LOGIN.limit({key:req.headers.get('CF-Connecting-IP') || 'local'})
     if(!check.success) return reply(429)
   }
   const limit = path==='/api/room'?256000:4096
   if(Number(req.headers.get('Content-Length') ?? 0)>limit) return reply(413)
+  let body={tab:url.searchParams.get("tab")}
+  if(!ws){
   const reader = req.body?.getReader()
   if(!reader) return reply(400)
   const chunks=[]
@@ -37,8 +49,9 @@ async function handle(req,env) {
     if((size+=value.length)>limit) return reply(413)
     chunks.push(value)
   }
-  const body = await new Response(new Blob(chunks)).json().catch(()=>null)
+  body = await new Response(new Blob(chunks)).json().catch(()=>null)
   if(!body || typeof body!=='object') return reply(400)
+  }
   const db = env.DB
   const now = Math.floor(Date.now()/1000)
   const sessionHash = token=>hash(token+':'+env.COSMIC_PASSWORD)
@@ -61,6 +74,7 @@ async function handle(req,env) {
   const id = await sessionHash(token)
   if(path==='/api/logout'){
     await db.prepare('DELETE FROM sessions WHERE id=?').bind(id).run()
+    await relay().fetch('https://relay/lock').catch(()=>{})
     return reply(200,{},'')
   }
   const session = await db.prepare('SELECT expires FROM sessions WHERE id=? AND expires>?').bind(id,now).first()
@@ -73,6 +87,24 @@ async function handle(req,env) {
   const ok=data=>reply(200,data,renew?token:undefined,true)
   const {tab,profile,name,avatar,ticket,version,message}=body
   if(typeof tab!=='string'|| !/^[a-f0-9-]{36}$/.test(tab)) return reply(400)
+  if(path==='/api/remote'){
+    const row=await db.prepare('SELECT profile,ticket FROM profile_sessions WHERE parent=? AND tab=?')
+      .bind(id,tab).first()
+    if(!row||String(row.profile)!==url.searchParams.get('profile'))return reply(403)
+    return relay().fetch('https://relay/viewer',{headers:{Upgrade:'websocket',
+      session:JSON.stringify({...row,tab,parent:[...new Uint8Array(id)]})}})
+  }
+  if(path==='/api/status')return ok(await (await relay().fetch('https://relay/status')).json())
+  if(path==='/api/pair'){
+    if(typeof body.key!=='string'||!/^[a-f0-9]{64}$/.test(body.key))return reply(400)
+    if(typeof body.password!=='string'||!crypto.subtle.timingSafeEqual(await hash(body.password),await hash(env.COSMIC_PASSWORD)))return reply(401)
+    await db.batch([
+      db.prepare('CREATE TABLE IF NOT EXISTS browser_key(id INTEGER PRIMARY KEY,digest BLOB NOT NULL)'),
+      db.prepare('INSERT OR REPLACE INTO browser_key VALUES(1,?)').bind(await hash(body.key))
+    ])
+    await relay().fetch('https://relay/reset')
+    return ok({})
+  }
   if(path==='/api/list'){
     const [,data]=await db.batch([
       db.prepare('DELETE FROM profile_sessions WHERE parent=? AND tab=?').bind(id,tab),
