@@ -7,3 +7,14 @@
 3. Setelah mengubah secret, jalankan Actions → The Cosmic Pages → Run workflow → main. Push ke main juga memicu deploy. Tanpa password yang memenuhi syarat, hanya halaman login yang terbit.
 
 Browser membuka pesan AES-256-GCM dengan kunci dari PBKDF2-SHA256 (600.000 iterasi). Halaman dan file terenkripsi bisa diunduh siapa pun dan tebakan password bisa diuji secara offline. GitHub Actions menerima password saat build. Lindungi akses tulis ke main dan periksa perubahan sebelum merge. Mengganti password tidak mencabut akses ke salinan lama. Jangan simpan data sensitif di repo atau gunakan untuk rahasia bernilai tinggi.
+
+## Cloudflare Workers + D1
+
+1. Buka [Cloudflare](https://dash.cloudflare.com/) → Workers & Pages → Create application → Import a repository. Hubungkan GitHub hanya untuk BlacMagister/thecosmic.
+2. Gunakan Worker `thecosmic`, branch produksi `main`, direktori root, build command kosong dan deploy command `npx wrangler deploy`. Nonaktifkan deploy branch lain. Wrangler menyiapkan binding D1 `DB` untuk `thecosmic-room`. Gunakan database baru khusus aplikasi ini.
+3. Di Worker → Settings → Variables and Secrets, tambahkan **Secret** bernama `COSMIC_PASSWORD` dengan minimal 16 karakter acak baru. Simpan dan deploy. Jangan gunakan password GitHub Pages yang lama. Secret harus tersedia saat Worker berjalan.
+4. Buka URL workers.dev dari dashboard. Login pertama membuat tabel. Ubah pesan, keluar lalu masuk lagi untuk memeriksa penyimpanan. Sesi berlaku satu jam. Pesan di D1 bisa dibaca oleh administrator database. Jangan bagikan akses tulis ke repo atau Cloudflare.
+
+GitHub Pages tetap menjalankan versi terenkripsi terpisah tanpa akses D1. Pesan lama tidak dipindahkan otomatis. Setelah Worker terverifikasi, nonaktifkan workflow Pages dan batalkan publikasi Pages jika versi lama sudah tidak diperlukan.
+
+Untuk pengujian lokal gunakan Node.js 24, jalankan `npm ci`, isi `.dev.vars` dengan COSMIC_PASSWORD khusus pengujian lalu jalankan `npm run dev`. Uji paket dengan `npx wrangler deploy --dry-run`.
