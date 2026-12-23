@@ -17,9 +17,13 @@ function draw() {
   }
 }
 draw()
-addEventListener('resize',draw)
+let redraw
+addEventListener('resize',()=>{
+  clearTimeout(redraw)
+  if(!desktop)redraw=setTimeout(draw,140)
+})
 let desktop
-function closeDesktop(){desktop?.();desktop=null}
+function closeDesktop(){desktop?.();desktop=null;if(stars.width!==innerWidth||stars.height!==innerHeight)draw()}
 addEventListener('pagehide',closeDesktop)
 function lock(){
   closeDesktop()
@@ -158,7 +162,7 @@ ${footer}`
     const name=document.createElement('strong')
     name.textContent=profile.name
     const action=document.createElement('em')
-    action.textContent='Buka Claude ↗'
+    action.textContent='Buka Claude'
     b.append(name,action)
     b.onclick=()=>editing?editor(data,profile):run(()=>enter(profile.id,true))
     $('.grid').append(b)
@@ -167,7 +171,7 @@ ${footer}`
   $('#add').onclick=()=>editor(data)
   $('#manage').onclick=()=>{
     editing=!editing
-    for(const el of screen.querySelectorAll('.card em'))el.textContent=editing?'Edit profil':'Buka Claude ↗'
+    for(const el of screen.querySelectorAll('.card em'))el.textContent=editing?'Edit profil':'Buka Claude'
     $('h1').textContent=editing?'Edit profil':'Pilih profil'
     $('#manage').textContent=editing?'Selesai':'Kelola profil'
   }
@@ -220,7 +224,7 @@ async function enter(profile,launch=false){
   c.content={notes:'',links:[],...JSON.parse(c.content)}
   screen.className='wide room'
   screen.innerHTML=`<section class="toolbar">${planet(c.avatar)}<strong></strong><button class="plain" id="switch">Ganti profil</button></section>
-    <button id="browser">Buka Claude di Chrome ↗</button><output id="browserStatus"></output>
+    <button id="browser">Buka Claude di Chrome</button><output id="browserStatus"></output>
     <h1></h1><button class="plain" id="rename">Ubah sambutan</button>
     <label for="notes">Catatan</label><textarea id="notes" maxlength="30000" placeholder="Tulis sesuatu…"></textarea>
     <section class="toolbar"><b>Tautan favorit</b><button class="plain" id="plus">+ Tambah</button></section>

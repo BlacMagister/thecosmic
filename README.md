@@ -38,3 +38,9 @@ Data Chrome termasuk cookie berada di volume Docker thecosmic_profiles pada dire
 Periksa dengan docker logs --tail 10 thecosmic-browser. Hentikan dengan docker stop thecosmic-browser. Jalankan lagi dengan docker start thecosmic-browser. Jangan hapus volume jika ingin mempertahankan sesi. noVNC 1.7.0 diambil dari npm. Sumber tersedia di https://github.com/novnc/noVNC/tree/v1.7.0 dan lisensi di /novnc/LICENSE.txt.
 
 Untuk beralih dari Firefox, gunakan installer yang sama satu kali. Kode koneksi VPS dan volume lama digunakan kembali. Chrome membuat direktori baru per profil sehingga setiap akun perlu login ulang sekali. Profil seccomp Docker berasal dari https://github.com/microsoft/playwright/blob/v1.55.0/utils/docker/seccomp_profile.json untuk mendukung sandbox Chrome. Installer menjalankan pemeriksaan Chrome sebelum mengganti container lama.
+
+### Navigasi HP
+
+Gunakan menu titik tiga di kanan bawah untuk layar penuh, alamat, zoom, atau tab Chrome VPS. Usap satu jari untuk menggulir. Cubit untuk mengubah zoom Chrome, tahan lalu lepaskan untuk klik kanan. Ketuk kolom situs lalu ikon keyboard di bilah bawah untuk mengetik. Tombol keluar paling kiri kembali ke ruang profil. Di Chrome Android, Tambahkan ke layar utama → Instal dapat menyembunyikan bilah browser lokal jika tersedia.
+
+Pengujian sentuh memakai Chromium dengan simulasi server RFB dan VPS lokal. Jalankan Wrangler dengan data pengujian baru dan jalankan tests/mobile.py dengan TEST_PASSWORD yang sama. Memerlukan Python Playwright, Chromium dan websockets 16.
