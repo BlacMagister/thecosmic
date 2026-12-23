@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('webgl2',{antialias:false}),msg=$('#msg'),clock=$('input')
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('webgl2',{antialias:false}),msg=$('#msg')
 if(!g){msg.textContent='Aktifkan WebGL 2 di browser';throw Error('WebGL2')}
 const program=g.createProgram()
 function shader(type,src){
@@ -13,9 +13,10 @@ shader(g.FRAGMENT_SHADER,`
 precision highp float;
 uniform sampler2D dayMap,nightMap,cloud,atlas,prior,other;
 uniform vec4 previous;
-uniform float wind;
+uniform vec2 solar;
+uniform bool reference;
 uniform vec4 cam,view,tiles;
-uniform float hour,world;
+uniform float world;
 out vec4 color;
 const float pi=3.14159265;
 vec3 layer(sampler2D tex,vec4 tile,vec2 uv,vec3 base){
@@ -43,17 +44,17 @@ void main(){
  float lat=asin(clamp(n.y*cos(cam.y)+n.z*sin(cam.y),-1.,1.));
  float lon=atan(n.x,n.z*cos(cam.y)-n.y*sin(cam.y));
  vec2 uv=vec2(.5+(lon+cam.x)/(2.*pi),.5-lat/pi);
- vec3 sun=normalize(vec3(-sin(hour),.24,cos(hour)));
- float light=dot(n,sun);
+ float light=reference||world>.5?.82:sin(lat)*sin(solar.y)+cos(lat)*cos(solar.y)*cos(lon+cam.x-solar.x);
  float lit=smoothstep(-.14,.22,light);
  vec3 base=texture(dayMap,uv).rgb;
  vec3 night=texture(nightMap,uv).rgb*2.3;
- vec2 weather=uv+vec2(wind,0.);
+ vec2 weather=uv;
  float clouds=texture(cloud,weather).r;
- if(world<.5){
+ if(world<.5&&!reference){
   float shadow=texture(cloud,weather+vec2(-.0025,-.001)).r;
   base*=1.-shadow*.38*smoothstep(.05,.4,cam.z);
  }
+ if(reference)clouds=0.;
  if(world>1.5){
   base=texture(other,uv).rgb;
   night=vec3(0.);clouds=0.;
@@ -103,9 +104,39 @@ const bodies=[
  return {name,file,radius,i,...(index===undefined?{X:0,Y:0}:planetOrbit(index,days))}
 })
 const objects=bodies.filter(Boolean)
-const moonAngle=(218.316+13.176396*days)*rad
-bodies[9].X=bodies[0].X+22*Math.cos(moonAngle)
-bodies[9].Y=bodies[0].Y-22*Math.sin(moonAngle)
+const AU=149597870.7,LY=63241.077084,PC=206264.806247
+const astroNames=['Earth',null,'Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune','Moon','Sun']
+let sunLat=0,sunLon=0,atlasLight=false
+function refreshSky(){
+ epoch.setTime(Date.now())
+ const rot=Astronomy.Rotation_EQJ_ECL()
+ for(const p of objects){
+  const vector=Astronomy.HelioVector(astroNames[p.i],epoch)
+  const e=Astronomy.RotateVector(rot,vector)
+  Object.assign(p,{X:e.x,Y:-e.y,Z:e.z})
+ }
+ const s=Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(epoch),Astronomy.GeoVector('Sun',epoch,true))
+ sunLat=Math.atan2(s.z,Math.hypot(s.x,s.y))
+ sunLon=Math.atan2(s.y,s.x)-Astronomy.SiderealTime(epoch)*15*rad
+}
+refreshSky()
+function updateSky(){
+ if(document.hidden)return
+ refreshSky();uiKey='';draw()
+}
+setInterval(updateSky,10000)
+document.addEventListener('visibilitychange',updateSky)
+function earthDistance(p){
+ const a=bodies[0]
+ return Math.hypot(p.X-a.X,p.Y-a.Y,p.Z-a.Z)*AU
+}
+const number=(n,d=4)=>n.toLocaleString('id-ID',{maximumSignificantDigits:d})
+const starsAt=.0037
+function span(level){return 70*(.03/level)**3.6}
+function zoomFor(width){return .03*(70/width)**(1/3.6)}
+function widthText(width){
+ return width>LY?number(width/LY,3)+' th cahaya':width<.1?number(width*AU,3)+' km':number(width,3)+' AU'
+}
 const names=bodies.map(b=>b?.name)
 // Project a textured sphere once per object. Keep only the small rendered disc.
 function makeDisc(p){
@@ -152,18 +183,39 @@ function circle(X,Y,R,fill){
 }
 function layout(W,H){
  const b=bodies[target],anchor=bodies[10]
- const k=1-Math.pow(1-clamp(Math.log(z/.033)/Math.log(.15/.033),0,1),3)
- scale=Math.min(W,H)*z/32
+ const k=clamp((z-.03)/.012,0,1)
+ scale=Math.min(W,H)/span(z)
  const mx=anchor.X+(b.X-anchor.X)*k+panX,my=anchor.Y+(b.Y-anchor.Y)*k+panY
  for(const p of objects){
   p.sx=W/2+(p.X-mx)*scale;p.sy=H*.52+(p.Y-my)*scale
  }
 }
+function innerGroup(){
+ return z>=.016&&z<.12&&scale<17
+}
+function innerView(){
+ const id=++flight,from=z,t0=performance.now(),to=zoomFor(4)
+ const dx=panX,dy=panY
+ target=w=10
+ function frame(t){
+  if(id!==flight)return
+  const q=clamp((t-t0)/650,0,1)
+  const k=q*q*(3-2*q)
+  z=from*(to/from)**k
+  panX=dx*(1-k)*span(z)/span(from)
+  panY=dy*(1-k)*span(z)/span(from)
+  update()
+  if(q<1)requestAnimationFrame(frame)
+ }
+ requestAnimationFrame(frame)
+}
 function scene(W,H){
  if(overlay.width!==c.width||overlay.height!==c.height){overlay.width=c.width;overlay.height=c.height}
  ctx.setTransform(ratio,0,0,ratio,0,0)
  ctx.clearRect(0,0,W,H)
- $('#spin').hidden=w>1||z>=45
+ $('#light').hidden=!!w
+ document.body.classList.toggle('inStars',z<starsAt)
+ $('#turn').hidden=z>=starsAt
  const far=z<.75
  document.body.classList.toggle('far',far)
  if(!far){
@@ -172,6 +224,7 @@ function scene(W,H){
   return
  }
  layout(W,H)
+ if(z<starsAt){drawStars(W,H);return}
  const blend=clamp((.75-z)/.44,0,1)
  ctx.globalAlpha=blend
  ctx.strokeStyle='#9fc6f733';ctx.lineWidth=.8
@@ -191,7 +244,8 @@ function scene(W,H){
   const {sx:u,sy:v,i}=p
   p.label=null
   if(!visible(p)||u< -80||u>W+80||v< -80||v>H+80)continue
-  const R=Math.max(.6,Math.min(41,(i===10?17:9*(p.radius/6371)**.25)*zoom**.86*(z>.064?Math.sqrt(z/.064):1)))
+  const near=objects.reduce((d,b)=>b===p||!visible(b)?d:Math.min(d,Math.hypot(u-b.sx,v-b.sy)),Infinity)
+  const R=Math.max(.8,Math.min(Math.max(1.3,near*.43),31,(i===10?17:9*(p.radius/6371)**.25)*zoom**.86*(z>.064?Math.sqrt(z/.064):1)))
   const box=i===6?R*1.85:R
   occupied.push([u-box,v-R,u+box,v+R])
   labels.push({p,u,v,R,box})
@@ -209,7 +263,8 @@ function scene(W,H){
  ctx.fillStyle='#eef7ff'
  for(const {p,u,v,R,box} of labels){
   if(!fade||p.i===w&&z>.11)continue
-  const b=ctx.measureText(p.name).width/2+3,h=font*.65
+  const title=p.i===10&&innerGroup()?'Planet dalam':p.name
+  const b=ctx.measureText(title).width/2+3,h=font*.65
   const dx=box+b+3,dy=R+h+4
   for(const [a,d] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,-dy]]){
    const X=u+a,Y=v+d
@@ -217,12 +272,15 @@ function scene(W,H){
    if(occupied.some(([l,t,r,bottom])=>X+b>l&&X-b<r&&Y+h>t&&Y-h<bottom))continue
    p.label=[X-b,Y-h,X+b,Y+h];occupied.push(p.label)
    ctx.globalAlpha=blend*fade
-   ctx.fillText(p.name,X,Y);break
+   ctx.fillText(title,X,Y);break
   }
  }
  ctx.globalAlpha=1;ctx.shadowBlur=0
 }
-function visible(p){return p.i!==9||scale>1.55}
+function visible(p){
+ if(z<.016)return p.i===10
+ if(innerGroup()&&p.a<2)return false
+ return p.i!==9||scale>8200&&Math.hypot(p.sx-bodies[0].sx,p.sy-bodies[0].sy)>18}
 function rings(u,v,r,front){
  ctx.save();ctx.translate(u,v);ctx.rotate(-.23)
  for(let k=0;k<12;k++){
@@ -255,12 +313,12 @@ function approach(p){
  target=p.i;panX=panY=0;layout(innerWidth,innerHeight)
  const dx=(p.sx-oldU)/scale,dy=(p.sy-oldV)/scale
  panX=dx;panY=dy
- const to=from<.018?.032:1
+ const to=from<.016?.03:1
  function step(t){
   if(id!==flight)return
   const a=clamp((t-begin)/950,0,1),q=a*a*(3-2*a)
   z=from*(to/from)**q
-  panX=dx*(1-q)*from/z;panY=dy*(1-q)*from/z
+  panX=dx*(1-q)*span(z)/span(from);panY=dy*(1-q)*span(z)/span(from)
   update()
   if(a<1)requestAnimationFrame(step)
  }
@@ -285,22 +343,24 @@ function paint(){
  }
  c.style.opacity=w&&readyWorld!==w?0:clamp((z-.09)/.04,0,1)
  textureFor(w)
- let h=+clock.value
+ g.uniform2f(loc('solar'),sunLon,sunLat);g.uniform1i(loc('reference'),atlasLight?1:0)
  g.uniform4f(loc('cam'),x*rad,y*rad,1.8/z,angle*Math.asin(1/(1+1.8/z))*.83)
  g.uniform4f(loc('view'),cx*ratio,(H-cy)*ratio,f*ratio,0)
  g.uniform4f(loc('tiles'),...region)
- g.uniform4f(loc('previous'),...old);g.uniform1f(loc('wind'),wind)
- g.uniform1f(loc('world'),w);g.uniform1f(loc('hour'),(h-720)*Math.PI/720)
+ g.uniform4f(loc('previous'),...old)
+ g.uniform1f(loc('world'),w)
  if(z>.09)g.drawArrays(g.TRIANGLES,0,3)
- const nextKey=[h,z,w,angle].join();if(uiKey===nextKey)return;uiKey=nextKey
- $('time').textContent=[Math.floor(h/60),h%60].map(n=>String(n).padStart(2,'0')).join(':')
- $('output').textContent='↑ '+Math.round(bodies[w].radius*1.8/z).toLocaleString('id')+' km'
+ if(z<starsAt)return
+ const nextKey=[atlasLight,z,w,angle,innerGroup()].join();if(uiKey===nextKey)return;uiKey=nextKey
+ $('small').textContent=z<.75?'PETA ORBIT · '+epoch.toISOString().slice(11,16)+' UTC':w?'ATLAS PLANET':'BUMI · '+epoch.toISOString().slice(11,16)+' UTC'
+ $('#light').textContent=atlasLight?'◉　Peta terang':'☀　Cahaya sesuai waktu'
+ $('output').textContent=z<.75?'Skala layar · '+widthText(span(z))+' / sisi pendek':w?'Dari Bumi ≈ '+number(earthDistance(bodies[w]),6)+' km':'Kamera ↑ '+number(11468/z,5)+' km'
  $('h1').textContent=z<.14?'Tata Surya':names[w]
  $('h1').style.opacity=z<.14?1:clamp((z-.14)/.16,0,1)
  $('h1').style.transformOrigin='left'
  $('h1').style.transform='scale('+(z<.14?1:clamp(z/.75,.55,1))+')'
- if(z<.14)$('output').textContent='Skala dipadatkan · '+epoch.toLocaleDateString('id')
- if(z<.75)msg.textContent=farHint
+ if(z<.14)$('output').textContent=widthText(span(z))+' / sisi pendek · ikon diperbesar'
+ if(z<.75)msg.textContent=innerGroup()?'Ketuk pusat untuk melihat planet dalam':farHint
  $('#tilt').classList.toggle('active',!!angle)
  
 }
@@ -312,22 +372,21 @@ function upload(i,img){
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
  draw()
 }
-const hint='Cubit ke dalam untuk menjauh · Geser untuk melihat'
+const hint='Cubit untuk zoom · Geser untuk melihat'
 Promise.all(['daymap','nightmap','clouds'].map(async(name,i)=>{
  let img=new Image();img.src=i===0?'earth.webp':name+'.jpg';await img.decode();upload(i,img)
 })).then(()=>{if(z>=.75&&z<5)msg.textContent=hint}).catch(()=>msg.textContent='Gagal memuat peta. Muat ulang halaman.')
 let uiKey=''
-let engine,active=null,old=[0,0,0,0],lastPlan=-Infinity,wind=0,hold=0
+let engine,active=null,old=[0,0,0,0],lastPlan=-Infinity
 const cache=new Map(), requests=new Map()
 fetch('tiles.wasm').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b)).then(({instance})=>{
  engine=instance.exports
  if(z>=5&&!w)detail()
 }).catch(()=>console.warn('Menggunakan perencana JS'))
 function update(){
- x=((x+540)%360+360)%360-180;y=clamp(y,-89,89);z=clamp(z,.002,w?12:512)
+ x=((x+540)%360+360)%360-180;y=clamp(y,-89,89);z=clamp(z,.00016,w?12:512)
  if(z>=.75){target=w;panX=panY=0}
  else angle=0
- hold=performance.now()+1800
  clearTimeout(timer)
  if(w||z<5){
   for(const req of requests.values())req.abort()
@@ -396,51 +455,37 @@ function pump(){
  }
  msg.textContent=active.error?'Sebagian citra tidak tersedia':queue.some(q=>!loaded.has(q.key))?'Memuat detail NASA…':level>7?'Landsat WELD · 2000':'NASA Blue Marble · Relief'
 }
-let spinning=!matchMedia('(prefers-reduced-motion: reduce)').matches,lastFrame=0
-const spin=$('#spin')
-function mark(){
- spin.textContent=spinning?'▮▮':'▶︎'
- spin.setAttribute('aria-label',spinning?'Jeda awan':'Gerakkan awan')
-}
-spin.onclick=()=>{spinning=!spinning;hold=0;mark()}
-mark()
-function tick(t){
- requestAnimationFrame(tick)
- if(t-lastFrame<32)return
- const dt=Math.min(.1,(t-lastFrame)/1000);lastFrame=t
- if(!spinning||document.hidden||points.size||w>1||z<.75||z>=45)return
-
- wind=(wind-dt*.002)%1
- draw()
-}
-requestAnimationFrame(tick)
+$('#light').onclick=()=>{atlasLight=!atlasLight;draw()}
 const points=new Map()
 let start,last=0,distance=0
 function gap(){const [a,b]=points.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 function zoom(factor,u=innerWidth/2,v=innerHeight*.52){
  flight++
+ if(z<starsAt){starZoom(factor,u,v);return}
+ if(z*factor<starsAt){enterStars();z*=factor;update();return}
  if(z<.75&&factor<1){panX*=factor;panY*=factor}
  if(z<.75&&factor>1){
   const p=nearest(u,v)
-  if(z<.14&&(Math.abs(panX)+Math.abs(panY)>1||Math.hypot(u-innerWidth/2,v-innerHeight*.52)>14)){
+  if(z<.14&&((Math.abs(panX)+Math.abs(panY))*scale>10||Math.hypot(u-innerWidth/2,v-innerHeight*.52)>14)){
    if(Math.hypot(p.sx-u,p.sy-v)<70){
     if(p.i!==target){
      const U=p.sx,V=p.sy
      target=w=p.i;panX=panY=0
      layout(innerWidth,innerHeight)
      panX=(p.sx-U)/scale;panY=(p.sy-V)/scale
-     clock.value=820
+     atlasLight=false
     }
    }
   }
-  const fade=clamp((.75-z*factor)/(.75-z),0,1)/factor**1.8
+  const fade=clamp((.75-z*factor)/(.75-z),0,1)/factor**4.2
   panX*=fade;panY*=fade
  }
  z*=factor;update()
 }
 function move(dx,dy){
+ if(z<starsAt){starMove(dx,dy);return}
  if(z<.75){
-  panX=clamp(panX-dx/scale,-15000,15000);panY=clamp(panY-dy/scale,-15000,15000)
+  const limit=span(z)*.8+32;panX=clamp(panX-dx/scale,-limit,limit);panY=clamp(panY-dy/scale,-limit,limit)
   update();return
  }
  x-=dx*1.8/(z*f*rad*Math.max(.23,Math.cos(y*rad)))
@@ -461,10 +506,12 @@ c.onpointercancel=e=>{points.delete(e.pointerId);start=null}
 c.onpointerup=e=>{
  points.delete(e.pointerId)
  if(start&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<8){
+  if(z<starsAt){hitStar(e.clientX,e.clientY);return}
   if(z<.75){
    const p=nearest(e.clientX,e.clientY)
    if(Math.hypot(p.sx-e.clientX,p.sy-e.clientY)<Math.max(42,p.label?68:0)){
-    if(w!==p.i){x=p.i===0?101:0;y=0;clock.value=820}
+    if(p.i===10&&innerGroup()){innerView();return}
+    if(w!==p.i){x=p.i===0?101:0;y=0;atlasLight=false}
     w=p.i;approach(p)
    }
    return
@@ -474,11 +521,35 @@ c.onpointerup=e=>{
  }
 }
 c.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)}
-clock.oninput=draw;window.onresize=()=>{paint();update()}
-$('#plus').onclick=()=>zoom(1.65)
-$('#minus').onclick=()=>zoom(1/1.65)
+window.onresize=()=>{paint();update()}
+let zoomGoal=null
+function zoomButton(factor){
+ if(z<starsAt||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  zoom(factor);return
+ }
+ const from=z,t0=performance.now(),id=++flight
+ const to=clamp((zoomGoal?.id===id-1?zoomGoal.to:z)*factor,.00016,w?12:512)
+ zoomGoal={id,to}
+ const dx=panX,dy=panY
+ function frame(t){
+  if(id!==flight)return
+  const q=clamp((t-t0)/240,0,1)
+  const old=z
+  z=from*(to/from)**(1-(1-q)**3)
+  if(q===1)z=to
+  if(old>=starsAt&&z<starsAt)enterStars()
+  const fade=z>from?(from/z)**4.2:z/from
+  panX=dx*fade;panY=dy*fade
+  update()
+  if(q<1)requestAnimationFrame(frame)
+  else zoomGoal=null
+ }
+ requestAnimationFrame(frame)
+}
+$('#plus').onclick=()=>zoomButton(1.65)
+$('#minus').onclick=()=>zoomButton(1/1.65)
 $('#tilt').onclick=()=>{angle=1-angle;if(angle&&z<5)z=10;update()}
-function home(){flight++;w=0;x=101;y=6;angle=0;z=1;clock.value=1050;update()}
+function home(){flight++;w=0;x=101;y=6;angle=0;z=1;atlasLight=false;update()}
 $('#reset').onclick=home
 const dialog=$('dialog'),article=$('article')
 $('#close').onclick=()=>dialog.close()
@@ -487,10 +558,12 @@ function action(title,fn){
  button.onclick=()=>{dialog.close();fn()};article.append(button)
 }
 $('#info').onclick=()=>{
+ if(z<starsAt){starHelp();return}
  const b=bodies[w]
- article.innerHTML='<h2>Jelajah orbit</h2><p>'+b.name+' · Jari-jari '+b.radius.toLocaleString('id')+' km'+(b.a?' · Sumbu semi-mayor orbit '+b.a.toLocaleString('id',{maximumFractionDigits:3})+' AU':'')+'</p>Ketuk dua kali untuk mendekat. Gunakan ◒ untuk melihat cakrawala, ◎ untuk kembali, dan ☀ untuk mengatur waktu.<p>Ketinggian, cahaya, dan awan disimulasikan.  Peta Bumi dan bintang dari <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), diperkecil dan diolah warnanya. Relief orbit rendah dari <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a>, Blue Marble (2004) dan Landsat WELD (2000). Citra historis mungkin memiliki celah. Geser di ruang angkasa lalu ketuk objek untuk terbang mendekat. Posisi perkiraan saat halaman dibuka dihitung dari <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">elemen orbit JPL</a> (1800–2050). Bumi mengikuti pusat massa Bumi–Bulan. Posisi Bulan memakai bujur rata-rata. Jarak dipadatkan, ukuran objek diperbesar, dan pencahayaan ilustratif. <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html">Jari-jari rata-rata JPL</a> dan <a href="https://science.nasa.gov/solar-system/planets/">data NASA</a>. Tekstur planet lain, Bulan dan Matahari juga dari Solar System Scope.</p>'
+ article.innerHTML='<h2>Atlas planet</h2><p>'+b.name+' · Jari-jari '+number(b.radius,7)+' km'+(b.a?' · Sumbu semi-mayor orbit '+number(b.a,5)+' AU':'')+'</p><p>Jarak dari pusat Bumi ≈ '+number(earthDistance(b),6)+' km<br>Jarak dari Matahari ≈ '+number(Math.hypot(b.X,b.Y,b.Z),6)+' AU</p><p>Posisi dihitung setiap 10 detik dari waktu perangkat dengan <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>. Garis orbit memakai <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">elemen JPL</a>. Peta diproyeksikan ke bidang ekliptika, dengan ikon diperbesar. Jarak angka dihitung dalam tiga dimensi.</p><p>Waktu Matahari menentukan sisi terang Bumi. Tekstur awan, bintang dan planet adalah ilustrasi <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, ukuran dan warna disesuaikan). Peta terang dan planet lain memakai pencahayaan rata. Citra arsip <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a> berasal dari Blue Marble 2004 dan Landsat WELD 2000. Ini bukan video langsung.</p>'
+ action('Buka katalog NASA',()=>openSearch())
  for(const [name,lng,lat] of sites){
-  action('Jelajahi '+name,()=>{flight++;w=angle=0;x=lng;y=lat;z=192;clock.value=800;update()})
+  action('Jelajahi '+name,()=>{flight++;w=angle=0;x=lng;y=lat;z=192;atlasLight=true;update()})
  }
  dialog.showModal()
 }
@@ -499,11 +572,11 @@ $('#star').onclick=()=>{
  try{
  const list=JSON.parse(localStorage.getItem('orbit')||'[]')
  action('＋ Simpan posisi sekarang',()=>{
-  try{localStorage.setItem('orbit',JSON.stringify([[w,x,y,z,angle,clock.value],...list].slice(0,30)));msg.textContent='Lokasi tersimpan'}
+  try{localStorage.setItem('orbit',JSON.stringify([[w,x,y,z,angle,atlasLight],...list].slice(0,30)));msg.textContent='Lokasi tersimpan'}
   catch{msg.textContent='Penyimpanan gagal'}
  })
  list.filter(p=>bodies[p[0]]).forEach(p=>action(names[p[0]]+' · '+p[2].toFixed(2)+'°, '+p[1].toFixed(2)+'°',()=>{
-  ;[w,x,y,z,angle,clock.value]=p;update()
+  flight++;[w,x,y,z,angle]=p;atlasLight=p[5]===true;update()
  }))
  }catch{article.textContent='Penyimpanan browser tidak tersedia.'}
  dialog.showModal()
