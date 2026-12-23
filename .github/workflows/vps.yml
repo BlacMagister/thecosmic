@@ -12,6 +12,8 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t cosmic vps
+      - name: Verify production TLS and unauthenticated WebSocket rejection
+        run: docker run --rm cosmic --check
       - name: Test Linux browser isolation
         run: |
           docker run --rm --init --security-opt no-new-privileges --security-opt seccomp="$PWD/vps/seccomp.json" --shm-size=384m --entrypoint sh cosmic -exc '

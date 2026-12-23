@@ -7,3 +7,4 @@ edition = "2021"
 tokio = { version = "1", features = ["rt","net","io-util","macros","time","process"] }
 tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
 futures-util = {version="0.3", features=["sink"]}
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

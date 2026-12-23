@@ -55,10 +55,27 @@ async fn serve(key:&str) -> Result<()> {
 }
 #[tokio::main(flavor="current_thread")]
 async fn main()->Result<()>{
+    rustls::crypto::ring::default_provider().install_default()
+        .map_err(|_| "TLS initialization failed")?;
+    if std::env::args().nth(1).as_deref()==Some("--check") {
+        // No pairing secret is read. The Worker must reject a missing Authorization header.
+        let result=timeout(Duration::from_secs(20),connect_async("wss://thecosmic.my.id/api/agent")).await?;
+        match result {
+            Err(tokio_tungstenite::tungstenite::Error::Http(res)) if res.status().as_u16()==401=>{
+                println!("Cloudflare TLS and WebSocket route OK");
+                return Ok(())
+            }
+            Err(e)=>return Err(e.into()),
+            Ok(_)=>return Err("Agent endpoint accepted an unauthenticated connection".into()),
+        }
+    }
     let key=fs::read_to_string("/run/pair")?;
     loop {
         if let Err(e)=serve(key.trim()).await {
-            eprintln!("Connection closed ({})", e.to_string().split_whitespace().next().unwrap_or("retry"));
+            match e.downcast_ref::<tokio_tungstenite::tungstenite::Error>() {
+                Some(tokio_tungstenite::tungstenite::Error::Http(res))=>eprintln!("Cloudflare HTTP {}",res.status()),
+                _=>eprintln!("Connection failed: {e}"),
+            }
         }
         Command::new("/launch").arg("stop").status().await?;
         sleep(Duration::from_secs(10)).await;
