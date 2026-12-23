@@ -14,13 +14,15 @@ jobs:
       - run: docker build -t cosmic vps
       - name: Test Linux browser isolation
         run: |
-          docker run --rm --init --security-opt no-new-privileges --security-opt seccomp="$PWD/vps/seccomp.json" --shm-size=384m --entrypoint sh cosmic -ec '
+          docker run --rm --init --security-opt no-new-privileges --security-opt seccomp="$PWD/vps/seccomp.json" --shm-size=384m --entrypoint sh cosmic -exc '
             for id in 1 2 1; do
               /launch "$id"
               sleep 7
               test -S /tmp/orbit.sock
               pgrep -u "$((10000+id))" -x chrome
-              test -e "/profiles/$id/chrome/Default/Preferences"
+              test -s "/profiles/$id/chrome/Default/History"
+              test -L "/profiles/$id/chrome/SingletonLock"
               /launch stop
+              test -s "/profiles/$id/chrome/Default/Preferences"
               test ! -e /tmp/orbit.sock
             done'

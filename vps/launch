@@ -3,8 +3,8 @@ set -eu
 # Dedicated numeric UID for each browser. Never reuse a running display.
 if [ -f /run/active ]; then
   old=$(cat /run/active)
-  pkill -TERM -u "$old" -x chrome || :
-  for i in $(seq 1 30); do pgrep -u "$old" -x chrome >/dev/null || break; sleep .1; done
+  pkill -TERM -o -u "$old" -x chrome || :
+  for i in $(seq 1 50); do pgrep -u "$old" -x chrome >/dev/null || break; sleep .1; done
   pkill -KILL -u "$old" || :
   rm -f /run/active /tmp/orbit.sock /tmp/.X1-lock /tmp/.X11-unix/X1
 fi
