@@ -10,13 +10,29 @@ if ! command -v docker >/dev/null; then
   rm -f "$setup"
 fi
 docker info >/dev/null
-version=0edbea3c0feafed1ec8c3753b75824a890012b62
+version=5e1452f12772f73b4553b87f544384d6560a7157
 secret=/etc/thecosmic/pair
+report_connection() {
+  local lines
+  for _ in {1..20}; do
+    lines=$(docker logs --tail 4 thecosmic-browser 2>&1 || true)
+    case "${lines##*$'\n'}" in
+      'VPS connected') echo 'VPS terhubung. Buka kembali https://thecosmic.my.id dan pilih profil.'; return 0 ;;
+    esac
+    sleep 1
+  done
+  case "$lines" in
+    *'Cloudflare HTTP 401'*) echo 'Kode belum cocok. Buka Pilih profil → Ganti koneksi VPS dan cocokkan dengan /etc/thecosmic/pair.' ;;
+    *'Cloudflare HTTP 409'*) echo 'Koneksi VPS lain masih aktif. Tunggu dan periksa kembali.' ;;
+    *) echo 'Koneksi belum terkonfirmasi. Periksa sudo docker logs --tail 5 thecosmic-browser.' ;;
+  esac
+  return 1
+}
 old=$(docker inspect --type container --format '{{.Config.Image}}' thecosmic-browser 2>/dev/null || true)
 case "$old" in
   "thecosmic-browser:$version")
     docker start thecosmic-browser >/dev/null
-    echo 'Chrome sudah terpasang. Kode tersimpan di /etc/thecosmic/pair.'
+    report_connection
     exit 0 ;;
   thecosmic-browser:*)
     test -s "$secret" || { echo 'Kode VPS lama tidak ditemukan.'; exit 1; }
@@ -33,6 +49,7 @@ for path in Cargo.toml Cargo.lock src/main.rs Dockerfile launch seccomp.json; do
   curl -fsSL --retry 3 "$base/$path" -o "$work/$path"
 done
 docker build -t "thecosmic-browser:$version" "$work"
+docker run --rm --security-opt no-new-privileges "thecosmic-browser:$version" --check
 install -d -m 700 /etc/thecosmic
 install -m 600 "$work/seccomp.json" /etc/thecosmic/chrome.json
 # Verify the sandbox before replacing the running version.
@@ -67,7 +84,8 @@ if ! docker start thecosmic-browser; then
 fi
 echo 'Chrome terpasang. Buka https://thecosmic.my.id → Pilih profil.'
 if [[ -n $old ]]; then
-  echo "Kode lama tetap berlaku. Container lama berhenti dengan nama $backup."
+  echo "Kode lama dipertahankan. Container lama berhenti dengan nama $backup."
+  report_connection
 else
   echo 'Klik Hubungkan VPS sekali. Kode rahasia VPS (jangan kirim ke chat):'
   cat "$secret"
