@@ -11,16 +11,13 @@ function shader(type,src){
 shader(g.VERTEX_SHADER,`void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`)
 shader(g.FRAGMENT_SHADER,`
 precision highp float;
-uniform sampler2D dayMap,nightMap,cloud,rock,atlas,prior,other;
+uniform sampler2D dayMap,nightMap,cloud,atlas,prior,other;
 uniform vec4 previous;
 uniform float wind;
 uniform vec4 cam,view,tiles;
 uniform float hour,world;
 out vec4 color;
 const float pi=3.14159265;
-float land(vec2 uv){
- return smoothstep(.637,.65,texture(rock,uv).r*.24+texture(cloud,uv*vec2(2.,1.)).r*.32+texture(rock,uv,-4.).r*.44);
-}
 vec3 layer(sampler2D tex,vec4 tile,vec2 uv,vec3 base){
  if(tile.z<=0.)return base;
  vec2 pos=(vec2(fract(uv.x),uv.y)*vec2(360.,180.)/tile.z-tile.xy)/4.;
@@ -60,19 +57,7 @@ void main(){
  if(world>1.5){
   base=texture(other,uv).rgb;
   night=vec3(0.);clouds=0.;
-  float detail=texture(rock,uv*13.).r+texture(rock,uv*63.).r-1.;
-  base*=1.+detail*.27*(1.-smoothstep(.005,.35,cam.z));
-  if(world>9.5){color=vec4(base*1.45*(world>10.5?vec3(.65,1.65,3.):vec3(1.)),1.);return;}
- }else if(world>.5){
-  float island=land(uv);
-  float shade=land(uv+vec2(-.0017,-.002));
-  float reef=texture(rock,uv).r;
-  base=mix(vec3(.008,.09,.24),vec3(.03,.81,.82),pow(reef,3.))*(1.-.75*shade);
-  base=mix(base,vec3(.23,.52,.26)*reef+vec3(.32,.23,.1)*max(0.,island-shade),island);
-  night=vec3(.01,.16,.21)*island;
-  clouds=texture(cloud,weather+vec2(.35,0.)).r*.45;
-  float grain=texture(rock,uv*32.).r+texture(rock,uv*139.).r-.98;
-  base*=1.+grain*.26*(1.-smoothstep(.01,.18,cam.z));
+  if(world>9.5){color=vec4(base*1.16,1.);return;}
  }else if(cam.z<=.361){
   base=layer(atlas,tiles,uv,layer(prior,previous,uv,base));
  }
@@ -98,26 +83,58 @@ const textures=['dayMap','nightMap','cloud','rock','atlas','prior','other'].map(
 })
 let z=1,x=101,y=6,w=0,angle=0,ratio,f,cx,cy,timer,region=[0,0,0,0],pending=false
 const rad=Math.PI/180, clamp=(a,b,c)=>Math.max(b,Math.min(c,a))
-// Compressed orbital coordinates for interactive exploration.
 const overlay=$('#space'),ctx=overlay.getContext('2d')
+const epoch=new Date(),days=epoch.getTime()/86400000-10957.5
+// Preserve saved IDs. Skip retired fictional objects.
 const bodies=[
- ['Bumi',124,-.62,'#69baff','',6371],
- ['Pelagia',137,.4,'#35ece6','',6200],
- ['Merkurius',47,2.6,'#c7b8a7','mercury',2440],
- ['Venus',84,1.25,'#ffcb7d','venus_atmosphere',6052],
- ['Mars',164,3.55,'#f97c45','mars',3390],
- ['Jupiter',214,2,'#e6b78d','jupiter',69911],
- ['Saturnus',268,5.12,'#ffe3a5','saturn',58232],
- ['Uranus',316,.48,'#99ecff','uranus',25362],
- ['Neptunus',370,4,'#547fff','neptune',24622],
- ['Bulan',31,.35,'#c9cbd0','moon',1737],
- ['Matahari',0,0,'#ffb538','sun',696340],
- ['Asteria',0,0,'#9adfff','sun',780000]
-].map(([name,r,a,color,file,radius],i)=>{
- const base=i===1||i===11?[2460,-1830]:i===9?[124*Math.cos(-.62),124*Math.sin(-.62)]:[0,0]
- return {name,r,color,file,radius,i,base,X:base[0]+r*Math.cos(a),Y:base[1]+r*Math.sin(a)}
+ ['Bumi','',6371.0084,2],null,
+ ['Merkurius','mercury',2439.4,0],
+ ['Venus','venus_atmosphere',6051.8,1],
+ ['Mars','mars',3389.5,3],
+ ['Jupiter','jupiter',69911,4],
+ ['Saturnus','saturn',58232,5],
+ ['Uranus','uranus',25362,6],
+ ['Neptunus','neptune',24622,7],
+ ['Bulan','moon',1737.4],
+ ['Matahari','sun',695700]
+].map((row,i)=>{
+ if(!row)return null
+ const [name,file,radius,index]=row
+ return {name,file,radius,i,...(index===undefined?{X:0,Y:0}:planetOrbit(index,days))}
 })
-const names=bodies.map(b=>b.name)
+const objects=bodies.filter(Boolean)
+const moonAngle=(218.316+13.176396*days)*rad
+bodies[9].X=bodies[0].X+22*Math.cos(moonAngle)
+bodies[9].Y=bodies[0].Y-22*Math.sin(moonAngle)
+const names=bodies.map(b=>b?.name)
+// Project a textured sphere once per object. Keep only the small rendered disc.
+function makeDisc(p){
+ const img=new Image()
+ img.onload=()=>{
+  const surface=document.createElement('canvas'),N=160
+  surface.width=512;surface.height=256
+  const pen=surface.getContext('2d',{willReadFrequently:true})
+  pen.drawImage(img,0,0,512,256)
+  const map=pen.getImageData(0,0,512,256).data
+  surface.width=surface.height=N
+  const frame=pen.createImageData(N,N)
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+   const X=(i+.5)*2/N-1,Y=1-(j+.5)*2/N
+   if(X*X+Y*Y>1)continue
+   const Z=Math.sqrt(1-X*X-Y*Y)
+   const u=Math.floor(512*(.5+Math.atan2(X,Z)/(2*Math.PI)+(p.i===0?.29:0)))%512
+   const v=Math.floor(256*(.5-Math.asin(Y)/Math.PI))
+   const light=p.i===10?1.12:.16+1.06*Math.sqrt(Math.max(0,Z*.78-X*.53+Y*.29))
+   const dest=4*(j*N+i)
+   for(let k=0;k<3;k++)frame.data[dest+k]=map[4*(v*512+u)+k]*light
+   frame.data[dest+3]=255
+  }
+  pen.putImageData(frame,0,0);p.disc=surface;draw()
+ }
+ img.src='discs/'+(p.file||'earth')+'.webp'
+}
+objects.forEach(makeDisc)
+let readyWorld=0
 let target=0,panX=0,panY=0,scale=1,flight=0,loadedWorld=0
 const farHint='Geser untuk menjelajah · Ketuk objek untuk mendekat'
 function textureFor(i){
@@ -125,7 +142,7 @@ function textureFor(i){
  loadedWorld=i
  if(i<2)return
  const img=new Image()
- img.onload=()=>{if(loadedWorld===i)upload(6,img)}
+ img.onload=()=>{if(loadedWorld===i){readyWorld=i;upload(6,img)}}
  img.onerror=()=>{if(w===i)msg.textContent='Tekstur gagal dimuat'}
  img.src='worlds/'+bodies[i].file+'.webp'
 }
@@ -134,11 +151,11 @@ function circle(X,Y,R,fill){
  if(fill){ctx.fillStyle=fill;ctx.fill()}else ctx.stroke()
 }
 function layout(W,H){
- const b=bodies[target],anchor=target===1||target===11?bodies[11]:bodies[10]
- const k=clamp(Math.log(z/.033)/Math.log(.19/.033),0,1)
- scale=Math.min(W,H)*z/30
+ const b=bodies[target],anchor=bodies[10]
+ const k=1-Math.pow(1-clamp(Math.log(z/.033)/Math.log(.15/.033),0,1),3)
+ scale=Math.min(W,H)*z/32
  const mx=anchor.X+(b.X-anchor.X)*k+panX,my=anchor.Y+(b.Y-anchor.Y)*k+panY
- for(const p of bodies){
+ for(const p of objects){
   p.sx=W/2+(p.X-mx)*scale;p.sy=H*.52+(p.Y-my)*scale
  }
 }
@@ -158,44 +175,54 @@ function scene(W,H){
  const blend=clamp((.75-z)/.44,0,1)
  ctx.globalAlpha=blend
  ctx.strokeStyle='#9fc6f733';ctx.lineWidth=.8
- const sun=bodies[10]
- for(const p of bodies){
-  if(p.r*scale>9&&p.r*scale<W*5)circle(sun.sx+p.base[0]*scale,sun.sy+p.base[1]*scale,p.r*scale)
+ const sun=bodies[10],zoom=Math.min(2,z/.032)
+ ctx.globalAlpha=blend*clamp(z/.018,0,1)
+ for(const p of objects){
+  if(!p.path)continue
+  ctx.beginPath()
+  for(const [a,b] of p.path)ctx.lineTo(sun.sx+a*scale,sun.sy+b*scale)
+  ctx.closePath();ctx.stroke()
  }
- if(z<.024){
-  ctx.globalAlpha=clamp((.024-z)/.014,0,1)
-  for(let j=1;j<3200;j++){
-   const r=12500*(j/3200)**1.45,a=r*.00058+(j%4)*Math.PI/2+Math.sin(j*413)*.36
-   const u=sun.sx+(-2350+r*Math.cos(a))*scale,v=sun.sy+(1240+r*Math.sin(a)*.68)*scale
-   ctx.fillStyle=j%5?'#96bcff87':'#ffdeaea8'
-   ctx.fillRect(u,v,j%7?1:2,1.4)
+ const labels=[],occupied=[]
+ const font=clamp(12+3*Math.log2(zoom),7,15)
+ ctx.font=font+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle'
+ const fade=clamp((z-.012)/.016,0,1)
+ for(const p of objects){
+  const {sx:u,sy:v,i}=p
+  p.label=null
+  if(!visible(p)||u< -80||u>W+80||v< -80||v>H+80)continue
+  const R=Math.max(.6,Math.min(41,(i===10?17:9*(p.radius/6371)**.25)*zoom**.86*(z>.064?Math.sqrt(z/.064):1)))
+  const box=i===6?R*1.85:R
+  occupied.push([u-box,v-R,u+box,v+R])
+  labels.push({p,u,v,R,box})
+  ctx.globalAlpha=blend*(i===w?clamp((.132-z)/.042,0,1):1)
+  if(i===10){
+   const halo=ctx.createRadialGradient(u,v,0,u,v,R*3.6)
+   halo.addColorStop(0,'#ffd77e');halo.addColorStop(.3,'#ff9e3577');halo.addColorStop(1,'#f8721600')
+   circle(u,v,R*3.6,halo)
   }
-  ctx.globalAlpha=blend
- }
- ctx.textAlign='center';ctx.font='12px Arial';ctx.shadowColor='#000';ctx.shadowBlur=4
- for(const p of bodies){
-  const {sx:u,sy:v,color,i}=p
-  if(!visible(p)||u< -60||u>W+60||v< -60||v>H+60)continue
-  const R=Math.max(i>=10?10:3,Math.min(25,Math.sqrt(scale)*(i>=10?23:i===5||i===6?14:9)))
-  if(i===w&&z>.12)continue
-  if(i>=10){
-   let halo=ctx.createRadialGradient(u,v,0,u,v,R*3.7)
-   halo.addColorStop(0,color+'cc');halo.addColorStop(1,color+'00');circle(u,v,R*3.7,halo)
-  }
-  const grad=ctx.createRadialGradient(u-R*.38,v-R*.4,0,u,v,R)
-  grad.addColorStop(0,'#fff');grad.addColorStop(.42,color);grad.addColorStop(1,i>=10?color:'#0a1222')
-  circle(u,v,R,grad)
   if(i===6)rings(u,v,R,false)
-  ctx.fillStyle='#e2eeff'
-  if(i!==9||scale>1.2){
-   const side=i===2||i===1||i===4
-   ctx.textAlign=side?(i===2||i===4?'right':'left'):'center'
-   ctx.fillText(i===10&&z<.018?'Tata Surya':p.name,side?u+(i===2||i===4?-1:1)*(R+5):u,side?v+4:i===10?v-R-7:v+R+15)
+  if(p.disc)ctx.drawImage(p.disc,u-R,v-R,2*R,2*R)
+  if(i===6)rings(u,v,R,true)
+ }
+ ctx.shadowColor='#000';ctx.shadowBlur=4
+ ctx.fillStyle='#eef7ff'
+ for(const {p,u,v,R,box} of labels){
+  if(!fade||p.i===w&&z>.11)continue
+  const b=ctx.measureText(p.name).width/2+3,h=font*.65
+  const dx=box+b+3,dy=R+h+4
+  for(const [a,d] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,-dy]]){
+   const X=u+a,Y=v+d
+   if(X-b<2||X+b>W-2||Y-h<0||Y+h>H)continue
+   if(occupied.some(([l,t,r,bottom])=>X+b>l&&X-b<r&&Y+h>t&&Y-h<bottom))continue
+   p.label=[X-b,Y-h,X+b,Y+h];occupied.push(p.label)
+   ctx.globalAlpha=blend*fade
+   ctx.fillText(p.name,X,Y);break
   }
  }
  ctx.globalAlpha=1;ctx.shadowBlur=0
 }
-function visible(p){return z>.018||p.i>=10}
+function visible(p){return p.i!==9||scale>1.55}
 function rings(u,v,r,front){
  ctx.save();ctx.translate(u,v);ctx.rotate(-.23)
  for(let k=0;k<12;k++){
@@ -217,7 +244,9 @@ function landmarks(){
  ctx.shadowBlur=0
 }
 function nearest(u,v){
- return bodies.filter(visible).sort((a,b)=>Math.hypot(a.sx-u,a.sy-v)-Math.hypot(b.sx-u,b.sy-v))[0]
+ const label=objects.find(p=>p.label&&p.label[0]<=u&&p.label[2]>=u&&p.label[1]<=v&&p.label[3]>=v)
+ if(label)return label
+ return objects.filter(visible).sort((a,b)=>Math.hypot(a.sx-u,a.sy-v)-Math.hypot(b.sx-u,b.sy-v))[0]
 }
 function approach(p){
  const id=++flight,from=z,begin=performance.now()
@@ -226,12 +255,12 @@ function approach(p){
  target=p.i;panX=panY=0;layout(innerWidth,innerHeight)
  const dx=(p.sx-oldU)/scale,dy=(p.sy-oldV)/scale
  panX=dx;panY=dy
- const to=from<.018?.033:1
+ const to=from<.018?.032:1
  function step(t){
   if(id!==flight)return
   const a=clamp((t-begin)/950,0,1),q=a*a*(3-2*a)
   z=from*(to/from)**q
-  panX=dx*(1-q);panY=dy*(1-q)
+  panX=dx*(1-q)*from/z;panY=dy*(1-q)*from/z
   update()
   if(a<1)requestAnimationFrame(step)
  }
@@ -254,7 +283,7 @@ function paint(){
   const k=clamp((.75-z)/.52,0,1)
   cx+=(bodies[w].sx-cx)*k;cy+=(bodies[w].sy-cy)*k
  }
- c.style.opacity=clamp((z-.09)/.04,0,1)
+ c.style.opacity=w&&readyWorld!==w?0:clamp((z-.09)/.04,0,1)
  textureFor(w)
  let h=+clock.value
  g.uniform4f(loc('cam'),x*rad,y*rad,1.8/z,angle*Math.asin(1/(1+1.8/z))*.83)
@@ -266,8 +295,11 @@ function paint(){
  const nextKey=[h,z,w,angle].join();if(uiKey===nextKey)return;uiKey=nextKey
  $('time').textContent=[Math.floor(h/60),h%60].map(n=>String(n).padStart(2,'0')).join(':')
  $('output').textContent='↑ '+Math.round(bodies[w].radius*1.8/z).toLocaleString('id')+' km'
- $('h1').textContent=z<.018?'Lengan galaksi':z<.14?(target===1||target===11?'Sistem Asteria':'Tata Surya'):names[w]
- if(z<.14)$('output').textContent='Skala dipadatkan'
+ $('h1').textContent=z<.14?'Tata Surya':names[w]
+ $('h1').style.opacity=z<.14?1:clamp((z-.14)/.16,0,1)
+ $('h1').style.transformOrigin='left'
+ $('h1').style.transform='scale('+(z<.14?1:clamp(z/.75,.55,1))+')'
+ if(z<.14)$('output').textContent='Skala dipadatkan · '+epoch.toLocaleDateString('id')
  if(z<.75)msg.textContent=farHint
  $('#tilt').classList.toggle('active',!!angle)
  
@@ -281,7 +313,7 @@ function upload(i,img){
  draw()
 }
 const hint='Cubit ke dalam untuk menjauh · Geser untuk melihat'
-Promise.all(['daymap','nightmap','clouds','rock'].map(async(name,i)=>{
+Promise.all(['daymap','nightmap','clouds'].map(async(name,i)=>{
  let img=new Image();img.src=i===0?'earth.webp':name+'.jpg';await img.decode();upload(i,img)
 })).then(()=>{if(z>=.75&&z<5)msg.textContent=hint}).catch(()=>msg.textContent='Gagal memuat peta. Muat ulang halaman.')
 let uiKey=''
@@ -292,14 +324,14 @@ fetch('tiles.wasm').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b))
  if(z>=5&&!w)detail()
 }).catch(()=>console.warn('Menggunakan perencana JS'))
 function update(){
- x=((x+540)%360+360)%360-180;y=clamp(y,-89,89);z=clamp(z,.001,512)
+ x=((x+540)%360+360)%360-180;y=clamp(y,-89,89);z=clamp(z,.002,w?12:512)
  if(z>=.75){target=w;panX=panY=0}
  else angle=0
  hold=performance.now()+1800
  clearTimeout(timer)
  if(w||z<5){
   for(const req of requests.values())req.abort()
-  msg.textContent=z<.75?farHint:w>0&&z>5?"Detail permukaan simulasi":hint
+  msg.textContent=z<.75?farHint:w>0&&z>5?"Tekstur ilustrasi · Solar System Scope":hint
  }else if(performance.now()-lastPlan>=90)detail()
  else timer=setTimeout(detail,90-(performance.now()-lastPlan))
  draw()
@@ -431,7 +463,7 @@ c.onpointerup=e=>{
  if(start&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<8){
   if(z<.75){
    const p=nearest(e.clientX,e.clientY)
-   if(Math.hypot(p.sx-e.clientX,p.sy-e.clientY)<42){
+   if(Math.hypot(p.sx-e.clientX,p.sy-e.clientY)<Math.max(42,p.label?68:0)){
     if(w!==p.i){x=p.i===0?101:0;y=0;clock.value=820}
     w=p.i;approach(p)
    }
@@ -455,7 +487,8 @@ function action(title,fn){
  button.onclick=()=>{dialog.close();fn()};article.append(button)
 }
 $('#info').onclick=()=>{
- article.innerHTML='<h2>Jelajah orbit</h2>Ketuk dua kali untuk mendekat. Gunakan ◒ untuk melihat cakrawala, ◎ untuk kembali, dan ☀ untuk mengatur waktu.<p>Ketinggian, cahaya, dan awan disimulasikan. Pelagia dan pulau terapungnya fiktif. Peta Bumi dan bintang dari <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), diperkecil dan diolah warnanya. Relief orbit rendah dari <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a>, Blue Marble (2004) dan Landsat WELD (2000). Citra historis mungkin memiliki celah. Geser di ruang angkasa lalu ketuk objek untuk terbang mendekat. Jarak, ukuran, posisi orbit, detail halus, dan galaksi disimulasikan. Asteria adalah bintang fiksi. Tekstur planet lain, Bulan dan Matahari juga dari Solar System Scope.</p>'
+ const b=bodies[w]
+ article.innerHTML='<h2>Jelajah orbit</h2><p>'+b.name+' · Jari-jari '+b.radius.toLocaleString('id')+' km'+(b.a?' · Sumbu semi-mayor orbit '+b.a.toLocaleString('id',{maximumFractionDigits:3})+' AU':'')+'</p>Ketuk dua kali untuk mendekat. Gunakan ◒ untuk melihat cakrawala, ◎ untuk kembali, dan ☀ untuk mengatur waktu.<p>Ketinggian, cahaya, dan awan disimulasikan.  Peta Bumi dan bintang dari <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), diperkecil dan diolah warnanya. Relief orbit rendah dari <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a>, Blue Marble (2004) dan Landsat WELD (2000). Citra historis mungkin memiliki celah. Geser di ruang angkasa lalu ketuk objek untuk terbang mendekat. Posisi perkiraan saat halaman dibuka dihitung dari <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">elemen orbit JPL</a> (1800–2050). Bumi mengikuti pusat massa Bumi–Bulan. Posisi Bulan memakai bujur rata-rata. Jarak dipadatkan, ukuran objek diperbesar, dan pencahayaan ilustratif. <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html">Jari-jari rata-rata JPL</a> dan <a href="https://science.nasa.gov/solar-system/planets/">data NASA</a>. Tekstur planet lain, Bulan dan Matahari juga dari Solar System Scope.</p>'
  for(const [name,lng,lat] of sites){
   action('Jelajahi '+name,()=>{flight++;w=angle=0;x=lng;y=lat;z=192;clock.value=800;update()})
  }
@@ -469,7 +502,7 @@ $('#star').onclick=()=>{
   try{localStorage.setItem('orbit',JSON.stringify([[w,x,y,z,angle,clock.value],...list].slice(0,30)));msg.textContent='Lokasi tersimpan'}
   catch{msg.textContent='Penyimpanan gagal'}
  })
- list.forEach(p=>action(names[p[0]]+' · '+p[2].toFixed(2)+'°, '+p[1].toFixed(2)+'°',()=>{
+ list.filter(p=>bodies[p[0]]).forEach(p=>action(names[p[0]]+' · '+p[2].toFixed(2)+'°, '+p[1].toFixed(2)+'°',()=>{
   ;[w,x,y,z,angle,clock.value]=p;update()
  }))
  }catch{article.textContent='Penyimpanan browser tidak tersedia.'}

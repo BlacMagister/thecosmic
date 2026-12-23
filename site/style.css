@@ -30,3 +30,6 @@ dialog{width:min(90%,415px);padding:25px;line-height:1.6;background:#081427ed}di
 .far #msg{background:#040915ca;padding:10px 16px;border-radius:24px}
 footer{bottom:5%}
 [hidden]{display:none!important}
+.far aside{top:auto;right:50%;bottom:calc(6% + 46px);transform:translateX(50%);flex-direction:row;gap:10px}
+.far section{top:11%}
+@media(max-height:540px){.far aside{bottom:3%;right:6%;transform:none}.far section{top:22%}.far output{font-size:10px}}
