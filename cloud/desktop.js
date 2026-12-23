@@ -3,7 +3,7 @@ export function show(profile,tab,close){
   const box=document.createElement('section')
   box.id='desktop'
   box.innerHTML=`<nav><button id="exit">‹ Kembali</button><strong></strong><button id="keys">Ketik</button><button id="erase">⌫</button><button id="enter">↵</button></nav>
-  <section class="display"></section><output>Membuka Firefox…</output>
+  <section class="display"></section><output>Membuka browser profil…</output>
   <input id="keyboard" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Ketik di browser VPS">`
   document.body.append(box)
   const get=q=>box.querySelector(q)

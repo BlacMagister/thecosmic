@@ -10,11 +10,14 @@ async function api(path,data={},status=200){
 const tab=crypto.randomUUID(),other=crypto.randomUUID()
 await api('list',{tab},401)
 const {profiles}=await api('login',{password:process.env.TEST_PASSWORD})
-console.log(profiles.length)
+const connection=await api('status',{tab})
+assert.equal(typeof connection.paired,'boolean')
 const first=profiles[0].id
 const name='Test '+Date.now()
-await api('create',{tab,name,avatar:2})
+const {savedId}=await api('create',{tab,name,avatar:2})
 const second=(await api('list',{tab})).profiles.at(-1).id
+assert.equal(second,savedId)
+assert.equal((await api('status',{tab:other})).paired,connection.paired)
 const a=await api('open',{tab,profile:first})
 const b=await api('open',{tab:other,profile:second})
 const update={tab,profile:first,ticket:a.ticket,version:a.version,message:'Testing A',content:{}}

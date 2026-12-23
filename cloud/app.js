@@ -100,18 +100,66 @@ function wireLock(){
   })
 }
 const footer='<p role="status"></p><button class="plain" id="logout">Kunci kembali</button>'
+function setupVps(){
+  const label=$('#vps'),panel=$('#pair'),form=$('#binding')
+  let check=0
+  async function refresh(retries=0){
+    if(!label.isConnected)return
+    const seq=++check
+    try{
+      const state=await api('status')
+      if(!label.isConnected||seq!==check)return
+      label.textContent=state.online
+        ? (state.busy?'VPS sedang dipakai':'● VPS terhubung · Semua profil')
+        : state.paired?'Kode tersimpan · Menunggu VPS':'VPS belum terhubung'
+      panel.hidden=false
+      panel.querySelector('summary').textContent=state.paired?'Ganti koneksi VPS':'Hubungkan VPS'
+      if(state.paired&&!state.online&&retries>0)setTimeout(()=>refresh(retries-1),3000)
+    }catch{label.textContent='Status VPS tidak tersedia'}
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    run(async()=>{
+      const key=form.elements[0].value.trim()
+      if(!/^[a-f0-9]{64}$/.test(key)){
+        form.querySelector('p').textContent='Salin kode 64 karakter dari terminal VPS.'
+        return
+      }
+      try{
+        await api('pair',{key,password:form.elements[1].value})
+        panel.open=false
+        form.querySelector('p').textContent=''
+        await refresh(10)
+      }catch(err){form.querySelector('p').textContent=err.message}
+      finally{form.reset()}
+    })
+  }
+  refresh(6)
+}
 function picker(data){
   current=null
   sessionStorage.removeItem('orbit.profile')
   screen.className='wide picker'
   screen.innerHTML=`<small>✦ &nbsp; ORBIT PRIBADI</small><h1>Pilih profil</h1>
-    <section class="grid"></section><button class="plain" id="manage">Kelola profil</button>${footer}`
+    <output id="vps">Memeriksa VPS…</output>
+    <section class="grid"></section><button class="plain" id="manage">Kelola profil</button>
+    <details id="pair" hidden><summary>Hubungkan VPS</summary>
+      Satu kode untuk semua profil, termasuk profil baru. Mengganti koneksi akan memutus VPS sebelumnya.
+      <form id="binding"><div><input type="password" required placeholder="Kode VPS" aria-label="Kode VPS" autocomplete="off"></div>
+      <div><input type="password" required placeholder="Kata sandi The Cosmic" aria-label="Kata sandi The Cosmic" autocomplete="off"></div>
+      <button>Hubungkan</button><p role="alert"></p></form></details>
+${footer}`
+  setupVps()
   let editing=false
   for(const profile of data.profiles){
     const b=document.createElement('button')
     b.className='card'
     b.innerHTML=planet(profile.avatar)
-    b.append(profile.name)
+    const name=document.createElement('strong')
+    name.textContent=profile.name
+    const action=document.createElement('em')
+    action.textContent='Buka Claude ↗'
+    b.append(name,action)
     b.onclick=()=>editing?editor(data,profile):run(()=>enter(profile.id,true))
     $('.grid').append(b)
   }
@@ -119,6 +167,7 @@ function picker(data){
   $('#add').onclick=()=>editor(data)
   $('#manage').onclick=()=>{
     editing=!editing
+    for(const el of screen.querySelectorAll('.card em'))el.textContent=editing?'Edit profil':'Buka Claude ↗'
     $('h1').textContent=editing?'Edit profil':'Pilih profil'
     $('#manage').textContent=editing?'Selesai':'Kelola profil'
   }
@@ -134,7 +183,12 @@ function editor(data,item){
   $('.plain').onclick=()=>picker(data)
   $('form').onsubmit=e=>{
     e.preventDefault()
-    run(async()=>picker(await api(item?'edit':'create',{name:$('#name').value,avatar:Number($(':checked').value),profile:item?.id})))
+    run(async()=>{
+      const saved=await api(item?'edit':'create',{name:$('#name').value,avatar:Number($(':checked').value),profile:item?.id})
+      if(item||!saved.savedId)return picker(saved)
+      try{await enter(saved.savedId,true)}
+      catch(err){if(!current&&!$('#pass'))picker(saved);throw err}
+    })
   }
 }
 function dirty(){
@@ -166,12 +220,7 @@ async function enter(profile,launch=false){
   c.content={notes:'',links:[],...JSON.parse(c.content)}
   screen.className='wide room'
   screen.innerHTML=`<section class="toolbar">${planet(c.avatar)}<strong></strong><button class="plain" id="switch">Ganti profil</button></section>
-    <button id="browser">Buka Claude di VPS ↗</button>
-    <details id="pair"><summary>Hubungkan VPS</summary>
-      Gunakan kode dari terminal VPS milikmu. Mengganti koneksi akan memutus VPS sebelumnya.
-      <form id="binding"><div><input type="password" required minlength="64" maxlength="64" placeholder="Kode VPS" aria-label="Kode VPS" autocomplete="off"></div>
-      <div><input type="password" required placeholder="Kata sandi The Cosmic" aria-label="Kata sandi The Cosmic" autocomplete="off"></div>
-      <button>Hubungkan</button><p role="alert"></p></form></details>
+    <button id="browser">Buka Claude di Chrome ↗</button><output id="browserStatus"></output>
     <h1></h1><button class="plain" id="rename">Ubah sambutan</button>
     <label for="notes">Catatan</label><textarea id="notes" maxlength="30000" placeholder="Tulis sesuatu…"></textarea>
     <section class="toolbar"><b>Tautan favorit</b><button class="plain" id="plus">+ Tambah</button></section>
@@ -217,31 +266,24 @@ async function enter(profile,launch=false){
   }
   $('#switch').onclick=()=>run(async()=>{await flush();picker(await api('list'))})
   wireLock()
-  async function browse(auto=false){
+  async function browse(){
     await flush()
+    const info=$('#browserStatus')
+    info.textContent='Memeriksa Chrome di VPS…'
     const state=await api('status')
     if(current!==c)return
     if(!state.online){
-      if(!auto){$('#pair').open=true;notice('VPS belum tersambung.')}
+      if(state.paired)info.textContent='VPS sedang offline. Kode tetap tersimpan.'
+      else info.textContent='Tekan Ganti profil lalu Hubungkan VPS sekali untuk semua profil.'
       return
     }
-    if(state.busy)return notice('Browser aktif di tab lain. Tekan Kembali di tab itu dahulu.')
+    if(state.busy){info.textContent='Browser aktif di tab lain. Tekan Kembali di tab itu dahulu.';return}
+    info.textContent=''
     const {show}=await import('./desktop.js')
     if(current===c)desktop=show(c,tab,closeDesktop)
   }
   $('#browser').onclick=()=>run(()=>browse())
-  $('#binding').onsubmit=e=>{
-    e.preventDefault()
-    const form=e.target
-    run(async()=>{
-      try{
-        await api('pair',{key:form.elements[0].value.trim(),password:form.elements[1].value})
-        form.querySelector('p').textContent='Kode tersimpan. Tunggu sekitar 15 detik lalu tekan Buka Claude.'
-      }catch(err){form.querySelector('p').textContent=err.message}
-      finally{form.reset()}
-    })
-  }
-  if(launch)await browse(true)
+  if(launch)await browse()
 }
 addEventListener('beforeunload',e=>{if(current?.dirty||current?.pending){e.preventDefault();e.returnValue=true}})
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

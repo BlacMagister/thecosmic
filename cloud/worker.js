@@ -94,7 +94,12 @@ async function handle(req,env) {
     return relay().fetch('https://relay/viewer',{headers:{Upgrade:'websocket',
       session:JSON.stringify({...row,tab,parent:[...new Uint8Array(id)]})}})
   }
-  if(path==='/api/status')return ok(await (await relay().fetch('https://relay/status')).json())
+  if(path==='/api/status'){
+    const exists=await db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='browser_key'").first()
+    const paired=!!(exists && await db.prepare('SELECT 1 FROM browser_key WHERE id=1').first())
+    const state=paired?await (await relay().fetch('https://relay/status')).json():{online:false,busy:false}
+    return ok({...state,paired})
+  }
   if(path==='/api/pair'){
     if(typeof body.key!=='string'||!/^[a-f0-9]{64}$/.test(body.key))return reply(400)
     if(typeof body.password!=='string'||!crypto.subtle.timingSafeEqual(await hash(body.password),await hash(env.COSMIC_PASSWORD)))return reply(401)
@@ -133,7 +138,7 @@ async function handle(req,env) {
         .bind(name.trim(),avatar,profile)
     const [changed,data]=await db.batch([query,db.prepare(listSQL)])
     if(!changed.results.length) return reply(409)
-    return ok({profiles:data.results,...session})
+    return ok({profiles:data.results,savedId:changed.results[0].id,...session})
   }
   if(typeof message!=='string'||!message.trim()||message.length>300||
     !Number.isSafeInteger(profile)||!Number.isSafeInteger(version)||typeof ticket!=='string') return reply(400)

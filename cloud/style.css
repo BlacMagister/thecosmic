@@ -41,3 +41,5 @@ summary{cursor:pointer;padding:10px 0}
 #desktop canvas{position:static;z-index:auto}
 #desktop output{position:absolute;top:44%;text-align:center;width:100%}
 #keyboard{position:absolute;left:0;top:0;opacity:0;width:1px;height:1px;padding:0;pointer-events:none}
+#vps{display:block;color:#9be7ff;font-size:14px;margin:-14px 0 24px}#pair{text-align:left}#pair summary{text-align:center}
+.card strong,.card em,#browserStatus{display:block}.card em{font:500 12px system-ui;color:#9be7ff;margin:6px 0}#browserStatus{font-size:14px;color:#b9eaff}
