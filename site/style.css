@@ -21,3 +21,5 @@ nav button+button i{background:linear-gradient(#00ffff55,#003764bb),url(rock.jpg
 dialog{width:min(90%,415px);padding:25px;line-height:1.6;background:#081427ed}dialog::backdrop{background:#0007}#close{float:right}article button{border-color:#fff3;width:100%;margin-top:10px}a{color:#adecff}
 @media(max-width:850px),(max-aspect-ratio:6/5){section{left:6%;top:13%}h1{font-size:38px;margin:4px 0}header{top:3%}aside{top:51%;right:2%;gap:5px}aside button{background:#06112280;backdrop-filter:none}#msg{font:12px Arial}footer{gap:9px}}
 @media(max-height:560px){section{top:25%}footer{align-items:flex-start;padding-left:3%;gap:3px}#msg{display:none}h1{font-size:30px}}
+@media(max-width:410px){header{gap:5px}b{letter-spacing:2px;font-size:11px;gap:5px}header button{width:39px;height:39px}}
+#spin{font-size:13px}

@@ -11,13 +11,23 @@ function shader(type,src){
 shader(g.VERTEX_SHADER,`void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}`)
 shader(g.FRAGMENT_SHADER,`
 precision highp float;
-uniform sampler2D dayMap,nightMap,cloud,rock,atlas;
+uniform sampler2D dayMap,nightMap,cloud,rock,atlas,prior;
+uniform vec4 previous;
+uniform float wind;
 uniform vec4 cam,view,tiles;
 uniform float hour,world;
 out vec4 color;
 const float pi=3.14159265;
 float land(vec2 uv){
  return smoothstep(.637,.65,texture(rock,uv).r*.24+texture(cloud,uv*vec2(2.,1.)).r*.32+texture(rock,uv,-4.).r*.44);
+}
+vec3 layer(sampler2D tex,vec4 tile,vec2 uv,vec3 base){
+ if(tile.z<=0.)return base;
+ vec2 pos=(vec2(fract(uv.x),uv.y)*vec2(360.,180.)/tile.z-tile.xy)/4.;
+ if(any(lessThan(pos,vec2(0.)))||any(greaterThan(pos,vec2(1.))))return base;
+ vec4 hi=texture(tex,pos);
+ float edge=min(min(pos.x,pos.y),min(1.-pos.x,1.-pos.y));
+ return mix(base,hi.rgb,hi.a*smoothstep(0.,.025,edge)*step(.008,max(hi.r,max(hi.g,hi.b))));
 }
 void main(){
  vec2 p=(gl_FragCoord.xy-view.xy)/view.z;
@@ -40,7 +50,8 @@ void main(){
  float lit=smoothstep(-.14,.22,light);
  vec3 base=texture(dayMap,uv).rgb;
  vec3 night=texture(nightMap,uv).rgb*2.3;
- float clouds=texture(cloud,uv).r;
+ vec2 weather=uv+vec2(wind,0.);
+ float clouds=texture(cloud,weather).r;
  if(world>.5){
   float island=land(uv);
   float shade=land(uv+vec2(-.0017,-.002));
@@ -48,13 +59,11 @@ void main(){
   base=mix(vec3(.008,.09,.24),vec3(.03,.81,.82),pow(reef,3.))*(1.-.75*shade);
   base=mix(base,vec3(.23,.52,.26)*reef+vec3(.32,.23,.1)*max(0.,island-shade),island);
   night=vec3(.01,.16,.21)*island;
-  clouds=texture(cloud,uv+vec2(.35,0.)).r*.45;
- }else if(tiles.z>0.){
-  vec2 pos=(vec2(fract(uv.x),uv.y)*vec2(360.,180.)/tiles.z-tiles.xy)/4.;
-  if(all(greaterThan(pos,vec2(0.)))&&all(lessThan(pos,vec2(1.)))){
-   vec4 hi=texture(atlas,pos);
-   base=mix(base,hi.rgb,hi.a*smoothstep(0.,.085,min(min(pos.x,pos.y),min(1.-pos.x,1.-pos.y))));
-  }
+  clouds=texture(cloud,weather+vec2(.35,0.)).r*.45;
+  float grain=texture(rock,uv*32.).r+texture(rock,uv*139.).r-.98;
+  base*=1.+grain*.26*(1.-smoothstep(.01,.18,cam.z));
+ }else if(cam.z<=.361){
+  base=layer(atlas,tiles,uv,layer(prior,previous,uv,base));
  }
  base=mix(base,vec3(1.),min(1.,clouds*1.25)*smoothstep(.04,.52,cam.z));
  vec3 rgb=base*(.075+lit*(.16+sqrt(max(0.,light))))+night*(1.-lit);
@@ -67,7 +76,7 @@ g.linkProgram(program)
 if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program))
 g.useProgram(program)
 const loc=name=>g.getUniformLocation(program,name)
-const textures=['dayMap','nightMap','cloud','rock','atlas'].map((name,i)=>{
+const textures=['dayMap','nightMap','cloud','rock','atlas','prior'].map((name,i)=>{
  let t=g.createTexture()
  g.activeTexture(g.TEXTURE0+i)
  g.bindTexture(g.TEXTURE_2D,t)
@@ -76,7 +85,7 @@ const textures=['dayMap','nightMap','cloud','rock','atlas'].map((name,i)=>{
  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,null)
  return t
 })
-let z=1,x=101,y=6,w=0,angle=0,ratio,f,cx,cy,timer,region=[0,0,0,0],generation=0,pending=false
+let z=1,x=101,y=6,w=0,angle=0,ratio,f,cx,cy,timer,region=[0,0,0,0],pending=false
 const rad=Math.PI/180, names=['Bumi','Pelagia'],clamp=(a,b,c)=>Math.max(b,Math.min(c,a))
 function paint(){
  pending=false
@@ -92,8 +101,10 @@ function paint(){
  g.uniform4f(loc('cam'),x*rad,y*rad,1.8/z,angle*Math.asin(1/(1+1.8/z))*.83)
  g.uniform4f(loc('view'),cx*ratio,(H-cy)*ratio,f*ratio,0)
  g.uniform4f(loc('tiles'),...region)
+ g.uniform4f(loc('previous'),...old);g.uniform1f(loc('wind'),wind)
  g.uniform1f(loc('world'),w);g.uniform1f(loc('hour'),(h-720)*Math.PI/720)
  g.drawArrays(g.TRIANGLES,0,3)
+ const nextKey=[h,z,w,angle].join();if(uiKey===nextKey)return;uiKey=nextKey
  $('time').textContent=[Math.floor(h/60),h%60].map(n=>String(n).padStart(2,'0')).join(':')
  $('output').textContent='↑ '+Math.round(11468/z).toLocaleString('id')+' km'
  $('h1').textContent=names[w]
@@ -110,40 +121,104 @@ function upload(i,img){
 }
 const hint='Geser untuk memutar · Cubit untuk zoom'
 Promise.all(['daymap','nightmap','clouds','rock'].map(async(name,i)=>{
- let img=new Image();img.src=name+'.jpg';await img.decode();upload(i,img)
+ let img=new Image();img.src=i===0?'earth.webp':name+'.jpg';await img.decode();upload(i,img)
 })).then(()=>{msg.textContent=hint}).catch(()=>msg.textContent='Gagal memuat peta. Muat ulang halaman.')
+let uiKey=''
+let engine,active=null,old=[0,0,0,0],lastPlan=-Infinity,wind=0,hold=0
+const cache=new Map(), requests=new Map()
+fetch('tiles.wasm').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b)).then(({instance})=>{
+ engine=instance.exports
+ if(z>=5&&!w)detail()
+}).catch(()=>console.warn('Menggunakan perencana JS'))
 function update(){
- x=((x+540)%360+360)%360-180;y=clamp(y,-89,89);z=clamp(z,1,48)
+ x=((x+540)%360+360)%360-180;y=clamp(y,-89,89);z=clamp(z,1,512)
+ hold=performance.now()+1800
  clearTimeout(timer)
- if(w||z<5){region=[0,0,0,0];generation++;msg.textContent=hint}
- else timer=setTimeout(detail,280)
+ if(w||z<5){
+  for(const req of requests.values())req.abort()
+  msg.textContent=hint
+ }else if(performance.now()-lastPlan>=90)detail()
+ else timer=setTimeout(detail,90-(performance.now()-lastPlan))
  draw()
 }
 function detail(){
- const level=clamp(Math.floor(Math.log2(288*f*z/(110*Math.max(innerWidth,innerHeight))*2.6)),3,7)
- const span=288/2**level
- const left=clamp(Math.round((x+180)/span)-2,0,360/span-4)
- const top=clamp(Math.round((90-y)/span)-2,0,180/span-4)
- if(region[0]===left&&region[1]===top&&region[2]===span)return
- const job=++generation
- region=[left,top,span,0]
- g.activeTexture(g.TEXTURE4)
- g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,null)
- msg.textContent='Memuat detail NASA…'
- let count=0
- for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-  const img=new Image();img.crossOrigin='anonymous'
-  img.onload=()=>{
-   if(job!==generation)return
-   g.activeTexture(g.TEXTURE4)
-   g.texSubImage2D(g.TEXTURE_2D,0,i*512,j*512,g.RGBA,g.UNSIGNED_BYTE,img)
-   if(++count===16)msg.textContent='NASA Blue Marble · Relief'
-   draw()
-  }
-  img.onerror=()=>{if(job===generation)msg.textContent='Sebagian detail NASA tidak tersedia'}
-  img.src='https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/500m/'+level+'/'+(top+j)+'/'+(left+i)+'.jpeg'
+ lastPlan=performance.now()
+ const dy=1.8/z/f/rad, width=innerWidth*dy/Math.max(.17,Math.cos(y*rad)),height=innerHeight*dy
+ const level=engine?engine.level(width,height):clamp(Math.floor(Math.log2(820/Math.max(width,height))),3,11)
+ const span=288/2**level, u=(x+180)/span,v=(90-y)/span
+ const left=clamp(Math.round(u)-2,0,360/span-4),top=clamp(Math.round(v)-2,0,180/span-4)
+ const rx=width/span/2,ry=height/span/2
+ const packed=engine?.order(u-left,v-top,rx,ry)
+ const queue=[]
+ for(let j=0;j<16;j++){
+  const n=engine?Number((packed>>BigInt(j*4))&15n):[5,6,9,10,1,2,4,7,8,11,13,14,0,3,12,15][j]
+  const i=n%4,k=n>>2
+  if(!angle&&(Math.abs(left+i+.5-u)>rx+.6||Math.abs(top+k+.5-v)>ry+.6))continue
+  queue.push({key:level+'/'+(top+k)+'/'+(left+i)+'.jpeg',i,k})
  }
+ const id=[level,left,top].join('/')
+ if(active?.id!==id){
+  active={id,meta:[left,top,span,0],loaded:new Set(),started:false,level}
+ }
+ active.queue=queue
+ for(const [key,req] of requests)if(!queue.some(q=>q.key===key))req.abort()
+ pump()
 }
+function pump(){
+ if(w||z<5||!active)return
+ const {queue,loaded,level}=active
+ for(const {key,i,k} of queue){
+  if(loaded.has(key))continue
+  if(cache.has(key)){
+   const img=cache.get(key)
+   cache.delete(key);cache.set(key,img)
+   if(!active.started){
+    // Keep the preceding map visible beneath incoming tiles.
+    active.started=true
+    old=region;region=active.meta
+    ;[textures[4],textures[5]]=[textures[5],textures[4]]
+    for(const index of [5,4]){
+     g.activeTexture(g.TEXTURE0+index);g.bindTexture(g.TEXTURE_2D,textures[index])
+    }
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,null)
+   }
+   g.activeTexture(g.TEXTURE4)
+   g.texSubImage2D(g.TEXTURE_2D,0,i*512,k*512,g.RGBA,g.UNSIGNED_BYTE,img)
+   loaded.add(key);draw()
+  }else if(requests.size<5&&!requests.has(key)){
+   const ctl=new AbortController()
+   requests.set(key,ctl)
+   const layer=level>7?'Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual/default/2000-12-01/31.25m':'BlueMarble_ShadedRelief_Bathymetry/default/2004-08-01/500m'
+   const job=active
+   fetch('https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/'+layer+'/'+key,{signal:ctl.signal})
+    .then(r=>{if(!r.ok)throw Error();return r.blob()}).then(b=>createImageBitmap(b))
+    .then(img=>{
+     cache.set(key,img)
+     if(cache.size>32){const first=cache.keys().next().value;cache.get(first).close();cache.delete(first)}
+    }).catch(()=>{if(!ctl.signal.aborted){job.loaded.add(key);job.error=true}})
+    .finally(()=>{requests.delete(key);pump()})
+  }
+ }
+ msg.textContent=active.error?'Sebagian citra tidak tersedia':queue.some(q=>!loaded.has(q.key))?'Memuat detail NASA…':level>7?'Landsat WELD · 2000':'NASA Blue Marble · Relief'
+}
+let spinning=!matchMedia('(prefers-reduced-motion: reduce)').matches,lastFrame=0
+const spin=$('#spin')
+function mark(){
+ spin.textContent=spinning?'▮▮':'▶︎'
+ spin.setAttribute('aria-label',spinning?'Jeda rotasi':'Putar planet')
+}
+spin.onclick=()=>{spinning=!spinning;hold=0;mark()}
+mark()
+function tick(t){
+ requestAnimationFrame(tick)
+ if(t-lastFrame<32)return
+ const dt=Math.min(.1,(t-lastFrame)/1000);lastFrame=t
+ if(!spinning||document.hidden||points.size||t<hold||z>=5)return
+ x=(x+540-dt*1.45*(5-z)/4)%360-180
+ wind=(wind-dt*.0012)%1
+ draw()
+}
+requestAnimationFrame(tick)
 const points=new Map()
 let start,last=0,distance=0
 function gap(){const [a,b]=points.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
@@ -171,7 +246,7 @@ c.onpointerup=e=>{
  }
 }
 c.onwheel=e=>{e.preventDefault();z*=Math.exp(-e.deltaY*.0015);update()}
-clock.oninput=draw;window.onresize=draw
+clock.oninput=draw;window.onresize=()=>{paint();update()}
 $('#plus').onclick=()=>{z*=1.65;update()}
 $('#minus').onclick=()=>{z/=1.65;update()}
 $('#tilt').onclick=()=>{angle=1-angle;if(angle&&z<5)z=10;update()}
@@ -190,9 +265,9 @@ function action(title,fn){
  button.onclick=()=>{dialog.close();fn()};article.append(button)
 }
 $('#info').onclick=()=>{
- article.innerHTML='<h2>Jelajah orbit</h2>Ketuk dua kali untuk mendekat. Gunakan ◒ untuk melihat cakrawala, ◎ untuk kembali, dan ☀ untuk mengatur waktu.<p>Ketinggian, cahaya, dan awan disimulasikan. Pelagia dan pulau terapungnya fiktif. Peta Bumi dan bintang dari <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), diperkecil dan diolah warnanya. Relief orbit rendah dari <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a>, Blue Marble, Agustus 2004.</p>'
+ article.innerHTML='<h2>Jelajah orbit</h2>Ketuk dua kali untuk mendekat. Gunakan ◒ untuk melihat cakrawala, ◎ untuk kembali, dan ☀ untuk mengatur waktu.<p>Ketinggian, cahaya, dan awan disimulasikan. Pelagia dan pulau terapungnya fiktif. Peta Bumi dan bintang dari <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), diperkecil dan diolah warnanya. Relief orbit rendah dari <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a>, Blue Marble (2004) dan Landsat WELD (2000). Citra historis mungkin memiliki celah. Rotasi otomatis berhenti saat zoom 5× agar lokasi tetap di tengah.</p>'
  for(const [name,lng,lat] of [['Bromo',112.95,-7.94],['Rinjani',116.46,-8.41],['Tambora',118,-8.25]]){
-  action('Jelajahi '+name,()=>{w=angle=0;x=lng;y=lat;z=48;clock.value=800;update()})
+  action('Jelajahi '+name,()=>{w=angle=0;x=lng;y=lat;z=192;clock.value=800;update()})
  }
  dialog.showModal()
 }
