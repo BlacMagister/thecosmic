@@ -3,8 +3,8 @@ set -eu
 # Dedicated numeric UID for each browser. Never reuse a running display.
 if [ -f /run/active ]; then
   old=$(cat /run/active)
-  pkill -TERM -u "$old" -x firefox-esr || :
-  for i in $(seq 1 30); do pgrep -u "$old" -x firefox-esr >/dev/null || break; sleep .1; done
+  pkill -TERM -u "$old" -x chrome || :
+  for i in $(seq 1 30); do pgrep -u "$old" -x chrome >/dev/null || break; sleep .1; done
   pkill -KILL -u "$old" || :
   rm -f /run/active /tmp/orbit.sock /tmp/.X1-lock /tmp/.X11-unix/X1
 fi
@@ -12,7 +12,7 @@ fi
 [ "$1" -le 50000 ] || exit 1
 uid=$((10000+$1))
 home="/profiles/$1"
-install -d -m 700 -o "$uid" -g "$uid" "$home" "$home/firefox" "$home/runtime"
+install -d -m 700 -o "$uid" -g "$uid" "$home" "$home/chrome" "$home/runtime"
 if ! getent passwd "$uid" >/dev/null; then
   echo "orbit$1:x:$uid:$uid:Orbit:$home:/usr/sbin/nologin" >> /etc/passwd
 fi
@@ -25,15 +25,7 @@ run xauth add :1 . "$(mcookie)"
 run Xtigervnc :1 -geometry 640x960 -depth 24 -auth "$XAUTHORITY" -nolisten tcp -rfbport -1 -rfbunixpath /tmp/orbit.sock -rfbunixmode 0600 -SecurityTypes None -localhost yes -AcceptCutText=0 -SendCutText=0 >/dev/null 2>&1 &
 for i in $(seq 1 60); do [ ! -S /tmp/orbit.sock ] || break; sleep .1; done
 [ -S /tmp/orbit.sock ] || exit 1
-run tee "$home/firefox/user.js" >/dev/null <<'PREF'
-user_pref("browser.shell.checkDefaultBrowser",false);
-user_pref("browser.startup.homepage_override.mstone","ignore");
-user_pref("browser.aboutwelcome.enabled",false);
-user_pref("browser.sessionstore.resume_from_crash",false);
-user_pref("signon.rememberSignons",false);
-user_pref("dom.ipc.processCount",2);
-user_pref("layout.css.devPixelsPerPx","1.4");
-user_pref("datareporting.policy.dataSubmissionEnabled",false);
-PREF
 run openbox >/dev/null 2>&1 &
-run firefox-esr --no-remote --profile "$home/firefox" https://claude.ai/ >/dev/null 2>&1 &
+run google-chrome-stable --user-data-dir="$home/chrome" --no-first-run --no-default-browser-check \
+  --disable-background-mode --disable-sync --start-maximized --force-device-scale-factor=1.25 \
+  --renderer-process-limit=3 https://claude.ai/ >/dev/null 2>&1 &
