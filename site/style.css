@@ -1,0 +1,23 @@
+*{box-sizing:border-box}body{margin:0;background:#020511;color:white;font:15px Arial,sans-serif;overflow:hidden;user-select:none}
+#sky,canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#sky{background:linear-gradient(#03061560,transparent,#020513aa),url(stars.jpg) center/cover;opacity:.95;filter:brightness(1.65)}
+canvas{cursor:grab}canvas:active{cursor:grabbing}
+header,footer,section,aside{position:fixed;pointer-events:none;filter:drop-shadow(0 2px 6px #000b)}
+header,b,label,nav,button,footer,aside{display:flex;align-items:center;gap:10px}
+header{top:4%;left:5%;right:5%}b{letter-spacing:4px;font-size:13px;margin-right:auto}
+button,nav,label,dialog{color:white;border:1px solid #badfff38;background:#09121fbb;border-radius:32px;backdrop-filter:blur(14px)}
+button,input{cursor:pointer;pointer-events:auto;touch-action:manipulation}
+button{font:22px Arial;justify-content:center;width:44px;height:44px}
+button:active,.active{background:#a5dcff2e;border-color:#a7e6ff88}
+section{left:8%;top:39%}small{font-size:10px;letter-spacing:3px;color:#a3e4ff}
+h1{font-size:clamp(46px,6vw,100px);font-weight:400;letter-spacing:-.06em;margin:10px 0}
+output,#msg,time{font:13px monospace;letter-spacing:.04em}
+aside{right:4%;top:50%;transform:translateY(-50%);flex-direction:column}
+footer{bottom:max(3%,env(safe-area-inset-bottom));width:100%;flex-direction:column;gap:14px}
+label{padding:9px 18px;gap:15px}input{accent-color:#b8eaff;width:132px;height:15px}
+nav{padding:5px;gap:4px;pointer-events:auto}nav button,article button{width:auto;padding:0 18px;font-size:15px;background:none;border-color:transparent}
+i{width:28px;height:28px;border-radius:50%;background:url(daymap.jpg) 75% center/220%;box-shadow:inset -6px -3px 10px #000c,inset 2px 1px 4px #aeecff}
+nav button+button i{background:linear-gradient(#00ffff55,#003764bb),url(rock.jpg) center/200%}
+dialog{width:min(90%,415px);padding:25px;line-height:1.6;background:#081427ed}dialog::backdrop{background:#0007}#close{float:right}article button{border-color:#fff3;width:100%;margin-top:10px}a{color:#adecff}
+@media(max-width:850px),(max-aspect-ratio:6/5){section{left:6%;top:13%}h1{font-size:38px;margin:4px 0}header{top:3%}aside{top:51%;right:2%;gap:5px}aside button{background:#06112280;backdrop-filter:none}#msg{font:12px Arial}footer{gap:9px}}
+@media(max-height:560px){section{top:25%}footer{align-items:flex-start;padding-left:3%;gap:3px}#msg{display:none}h1{font-size:30px}}
