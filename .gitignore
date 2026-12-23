@@ -1,8 +1,0 @@
-/public/welcome.json
-
-node_modules/
-.wrangler/
-.dev.vars*
-.env*
-dist/
-vps/target/
