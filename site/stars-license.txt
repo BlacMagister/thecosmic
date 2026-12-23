@@ -1,0 +1,9 @@
+near.bin and deep.bin are adapted from the HYG Star Database v4.1
+by David Nash, Astronexus. Source: https://github.com/astronexus/HYG-Database/tree/main/hyg
+The original and these two derived datasets are licensed under
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
+The Sun and rows without reliable catalogue distance were omitted.
+J2000 coordinates were rotated to ecliptic coordinates, sorted, split
+and quantized along with absolute magnitude and B−V color. Missing B−V
+values use a neutral default. See tools/stars.py in the project.

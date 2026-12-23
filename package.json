@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  },
+  "scripts": {
+    "build": "esbuild tools/three.js --bundle --minify --format=iife --global-name=THREE --outfile=site/three.min.js"
+  }
+}

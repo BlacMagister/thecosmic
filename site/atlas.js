@@ -1,7 +1,7 @@
 // NASA PSCompPars coordinates are equatorial J2000, distances in parsecs.
 // Use the same ecliptic axes and AU as the solar view.
 let catalogue,loading,systems=[],entries=[],shown=[],selected=null
-let yaw=0,pitch=0,rotate=false,offsetX=0,offsetY=0
+
 const sol={host:'Matahari',pc:0,X:0,Y:0,Z:0,planets:[]}
 const archive='https://exoplanetarchive.ipac.caltech.edu/'
 const methods={'Radial Velocity':'Kecepatan radial','Imaging':'Pencitraan','Transit Timing Variations':'Variasi waktu transit','Microlensing':'Pelensaan mikro','Astrometry':'Astrometri','Orbital Brightness Modulation':'Modulasi kecerahan orbit','Eclipse Timing Variations':'Variasi waktu gerhana','Pulsar Timing':'Waktu denyut pulsar','Pulsation Timing Variations':'Variasi waktu pulsasi','Disk Kinematics':'Kinematika cakram'}
@@ -54,9 +54,9 @@ async function openSearch(query=''){
   const q=key(input.value);lastQuery=input.value
   const hits=entries.filter(e=>e.key.includes(q))
   results.replaceChildren()
-  if(q)for(const b of objects){
+  for(const b of objects){
    if(key(b.name).includes(q)||key(astroNames[b.i]).includes(q))row(results,b.name,'Tata Surya',()=>{
-    dialog.close();home();w=b.i;update()
+    dialog.close();goBody(b)
    })
   }
   const count=$('#count')
@@ -102,7 +102,7 @@ function detailPanel(h,p=h.planets[0]){
   ['Asensio rekta',number(h.ra,7)+'°'],['Deklinasi',number(h.dec,7)+'°']
  ]
  showPanel('<small>EKSOPLANET · J2000</small><h2>'+e(p.name)+'</h2><dl>'+rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl><p>Jarak mengacu pada sistem bintang. Letak planet di orbit dan tampilan permukaannya tidak ditampilkan.</p>')
- if(h.pc)go('Temukan sistem di peta',()=>flyTo(h,p))
+ if(h.pc)go('Lihat arah sistem',()=>flyTo(h,p))
  if(h.pc&&axes(h).includes(p))action('Bandingkan ukuran orbit',()=>openChart(h,p))
  for(const other of h.planets)if(other!==p)row(article,other.name,'Sistem yang sama',()=>detailPanel(h,other))
  action('Kembali ke pencarian',()=>openSearch(lastQuery))
@@ -110,152 +110,6 @@ function detailPanel(h,p=h.planets[0]){
  link.innerHTML='<a target=_blank rel=noopener href="'+archive+'overview/'+encodeURIComponent(p.name)+'">NASA Exoplanet Archive ↗</a> · '+catalogue.date
  article.append(link)
 }
-function starHelp(){
- showPanel('<small>PETA BINTANG</small><h2>Jarak dan arah</h2><p>Setiap titik mewakili sistem dengan eksoplanet. Ketuk titik untuk membaca data. Geser untuk bergerak, atau aktifkan ⟳ lalu geser untuk memutar sudut pandang. ◎ mengembalikan kamera ke Bumi.</p><p>Koordinat J2000 dan jarak katalog diproyeksikan dari tiga dimensi. Bintang yang tampak berdekatan bisa berbeda jarak. Garis menunjukkan jarak ruang dari Matahari. Ukuran penanda dan kecerahan tidak menunjukkan ukuran atau magnitudo bintang.</p><p>Data <a href="'+archive+'docs/API_PS_columns.html">NASA Exoplanet Archive · PSCompPars</a> '+(catalogue?.date||'')+'. Nilai dapat berasal dari publikasi berbeda. Sistem tanpa jarak hanya ada di pencarian. Posisi katalog tidak memperhitungkan gerak diri bintang sejak pengukuran.</p>')
- go('Cari eksoplanet',()=>openSearch())
- action('Kembali ke Tata Surya',solarView)
-}
-function project(h){
- const a=h.X*Math.cos(yaw)+h.Y*Math.sin(yaw)
- const b=-h.X*Math.sin(yaw)+h.Y*Math.cos(yaw)
- h.px=a;h.py=b*Math.cos(pitch)-h.Z*Math.sin(pitch)
- return h
-}
-function setTurn(value){
- rotate=value;$('#turn').classList.toggle('active',value)
- $('#turn').setAttribute('aria-pressed',String(value))
-}
-function enterStars(){
- loadCatalog();chart=null;focusPlanet=null;selected=null;offsetX=offsetY=yaw=pitch=0
- setTurn(false)
-}
-function solarView(){
- flight++;w=target=0;z=.03;angle=panX=panY=0;update()
-}
-function flyTo(h,p=null){
- enterStars();selected=h;focusPlanet=p
- const width=h?h.pc*PC*1.75:25*LY
- if(h){
-  // Place the Sun and host in the plane of the screen.
-  yaw=Math.atan2(h.Y,h.X)-Math.PI/2
-  pitch=-Math.atan2(h.Z,Math.hypot(h.X,h.Y))
-  project(h)
- }
- const from=z,to=zoomFor(width),id=++flight,t0=performance.now()
- function frame(t){
-  if(id!==flight)return
-  const a=clamp((t-t0)/1250,0,1),q=a*a*(3-2*a)
-  z=from*(to/from)**q
-  if(h){
-   offsetX=h.px*q*.5
-   offsetY=h.py*q*.5
-  }
-  update()
-  if(a<1)requestAnimationFrame(frame)
- }
- requestAnimationFrame(frame)
-}
-function starZoom(factor,u,v){
- if(chart){zoomChart(factor);return}
- if(selected&&factor>1&&span(z*factor)<selected.pc*PC*.7&&axes(selected).length){
-  openChart(selected,focusPlanet);return
- }
- const next=z*factor
- if(next>=starsAt){
-  panX=panY=0;target=w=0;z=next;update();return
- }
- const before=span(z),after=span(clamp(next,.00016,starsAt))
- const difference=(before-after)/Math.min(innerWidth,innerHeight)
- offsetX+=(u-innerWidth/2)*difference
- offsetY+=(v-innerHeight*.5)*difference
- z=next;update()
-}
-function starMove(dx,dy){
- if(chart){
-  chart.offset=clamp(chart.offset-dx/chart.px,0,Math.max(0,chart.max-chart.range*.75))
-  draw();return
- }
- if(rotate){
-  yaw+=dx*.006;pitch=clamp(pitch+dy*.006,-Math.PI/2,Math.PI/2)
-  if(selected){project(selected);offsetX=selected.px*.5;offsetY=selected.py*.5}
- }else{offsetX-=dx/scale;offsetY-=dy/scale}
- draw()
-}
-function hitStar(u,v){
- if(chart){
-  const item=chart.targets.find(t=>Math.abs(t.a-u)<t.b&&Math.abs(t.v-v)<17)
-  if(item){focusPlanet=item.p;draw();detailPanel(selected,item.p)}
-  return
- }
- const match=shown.find(h=>h.box&&u>=h.box[0]&&u<=h.box[2]&&v>=h.box[1]&&v<=h.box[3])
- const h=shown.find(s=>Math.hypot(s.sx-u,s.sy-v)<7)||match||shown.reduce((best,s)=>{
-  const d=Math.hypot(s.sx-u,s.sy-v)
-  return d<best.d?{d,h:s}:best
- },{d:22}).h
- if(!h)return
- if(h===sol)solarView()
- else detailPanel(h,selected===h&&focusPlanet?focusPlanet:undefined)
-}
-function drawStars(W,H){
- uiKey=''
- $('h1').style.cssText=''
- if(chart){drawChart(W,H);return}
- $('#system').hidden=!selected||!axes(selected).length
- $('#system').textContent='Lihat skala orbit　↗'
- $('h1').textContent=selected?.host||'Bintang sekitar'
- $('small').textContent='ATLAS EKSOPLANET'
- $('output').textContent=(selected?dist(selected)+' · ':'')+widthText(span(z))+' / sisi pendek'
- msg.textContent=!catalogue?(loading?'Memuat katalog…':'Katalog gagal dimuat'):rotate?'Geser untuk memutar peta':'Ketuk bintang · ⟳ untuk memutar'
- const radius=span(z)/2
- shown=[]
- ctx.save()
- ctx.translate(W/2-offsetX*scale,H*.5-offsetY*scale)
- ctx.lineWidth=.8;ctx.strokeStyle='#8dcbff30'
- const step=10**Math.floor(Math.log10(radius/LY))
- for(let i=1;i<=12;i++){
-  const r=step*i*LY*scale
-  if(r<24)continue
-  circle(0,0,r)
- }
- ctx.restore()
- ctx.textAlign='left';ctx.textBaseline='middle';ctx.shadowBlur=0
- const drawPoint=h=>{
-  project(h)
-  h.sx=W/2+(h.px-offsetX)*scale;h.sy=H*.5+(h.py-offsetY)*scale;h.box=null
-  if(h.sx<0||h.sy<0||h.sx>W||h.sy>H)return
-  shown.push(h)
-  const special=h===sol||h===selected
-  ctx.fillStyle=h===sol?'#ffe3aa':special?'#8efff6':'#b8e2ffad'
-  const r=special?5:clamp(3.4-Math.log10(1+h.pc),1,3)
-  if(special){ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=14}
-  if(r<1.4)ctx.fillRect(h.sx,h.sy,1.5,1.5)
-  else circle(h.sx,h.sy,r,ctx.fillStyle)
-  ctx.shadowBlur=0
- }
- drawPoint(sol)
- if(selected)drawPoint(selected)
- for(const h of systems)if(h!==selected&&h.pc*PC<radius*3+Math.hypot(offsetX,offsetY))drawPoint(h)
- if(selected){
-  ctx.strokeStyle='#85e7f3a0';ctx.setLineDash([3,5]);ctx.beginPath()
-  ctx.moveTo(sol.sx,sol.sy);ctx.lineTo(selected.sx,selected.sy);ctx.stroke();ctx.setLineDash([])
- }
- const occupied=[]
- for(const h of shown){
-  const priority=h===sol||h===selected
-  if(!priority&&occupied.length>=10)break
-  const size=priority?13:clamp(16-2*Math.log10(radius/LY),8,13)
-  ctx.font=size+'px Arial'
-  const text=h.host,tw=ctx.measureText(text).width
-  const a=clamp(h.sx-tw/2,8,W-8-tw),b=h.sy+17
-  if(b<.24*H||b>.76*H||occupied.some(([l,t,r,d])=>a<r&&a+tw>l&&b-10<d&&b+10>t))continue
-  h.box=[a-6,b-11,a+tw+6,b+11];occupied.push(h.box)
-  ctx.lineWidth=3;ctx.strokeStyle='#020613e0';ctx.strokeText(text,a,b);ctx.fillStyle=priority?'#fff':'#bad3e9';ctx.fillText(text,a,b)
- }
-}
-$('#find').onclick=()=>openSearch()
-$('#explore').onclick=()=>flyTo(null)
-$('#turn').onclick=()=>{setTurn(!rotate);draw()}
-
 // Exoplanets generally lack sufficient orbital orientation and phase data.
 // Draw measured semi-major axes as a ruler, never as current planet positions.
 let focusPlanet=null,chart=null
@@ -263,17 +117,14 @@ function axes(h){
  return h.planets.filter(p=>p.axis[0]>0&&!p.axis[1]).sort((a,b)=>a.axis[0]-b.axis[0])
 }
 function openChart(h,p){
- if(!h.pc||!axes(h).length)return
- if(selected!==h||z>=starsAt){
-  enterStars();selected=h;z=zoomFor(h.pc*PC*1.75)
-  project(h);offsetX=h.px/2;offsetY=h.py/2
- }
- flight++
+ stopMotion()
+ selected=h
  const list=axes(h)
+ if(!list.length)return
  focusPlanet=list.includes(p)?p:list[0]
  const max=list.at(-1).axis[0],min=list[0].axis[0]
  chart={list,range:max*1.25,max,min,offset:0,targets:[]}
- update()
+ draw()
 }
 function exitChart(){
  chart=null;draw()
@@ -331,8 +182,4 @@ function drawChart(W,H){
   chart.targets.push({p,a,b,v})
  })
  ctx.restore()
-}
-$('#system').onclick=()=>{
- if(chart)exitChart()
- else if(selected)openChart(selected,focusPlanet)
 }
