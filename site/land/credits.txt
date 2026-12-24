@@ -20,16 +20,6 @@ Taman 3D
 Model bangunan, tanaman, bukit dan kolam dibuat khusus untuk ilustrasi.
 Tata letak dan bentuknya tidak menggambarkan bangunan nyata di Sanur.
 
-Bahan dan langit dari Poly Haven, CC0, diubah ukurannya dan dikompresi.
-https://polyhaven.com/license
-https://polyhaven.com/a/clay_roof_tiles_02
-https://polyhaven.com/a/concrete_moss
-https://polyhaven.com/a/fern_02 (tekstur dan mask untuk fern.webp)
-https://polyhaven.com/a/fine_grained_wood
-https://polyhaven.com/a/grass_ground
-https://polyhaven.com/a/island_tree_01 (potongan daun untuk island_leaf.webp)
-https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (sky.webp)
-https://polyhaven.com/a/mossy_stone_wall
-https://polyhaven.com/a/palm_tree_bark
-https://polyhaven.com/a/reed_roof_04
-https://polyhaven.com/a/stone_pavers
+Langit, geometri, tampilan bahan, gerak daun, pencahayaan, bayangan, dan
+pantulan dibuat secara prosedural dengan Three.js dan shader WebGL.
+Pilihan cahaya adalah suasana artistik dan tidak mengacu pada jam setempat.

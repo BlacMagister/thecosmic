@@ -167,9 +167,11 @@ function upload(i,img){
  draw()
 }
 const hint='Cubit untuk zoom · Geser untuk melihat'
-Promise.all(['daymap','nightmap','clouds'].map(async(name,i)=>{
+function loadEarthMaps(){
+ return Promise.all(['daymap','nightmap','clouds'].map(async(name,i)=>{
  let img=new Image();img.src=i===0?'earth.webp':name+'.jpg';await img.decode();upload(i,img)
 })).then(()=>{if(z>=.75&&z<5)msg.textContent=hint}).catch(()=>msg.textContent='Gagal memuat peta. Muat ulang halaman.')
+}
 let uiKey=''
 let engine,active=null,old=[0,0,0,0],lastPlan=-Infinity
 const cache=new Map(), requests=new Map()

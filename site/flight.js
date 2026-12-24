@@ -418,13 +418,14 @@ function pan(dx,dy){
  if(chart){chart.offset=clamp(chart.offset-dx/chart.px,0,Math.max(0,chart.max-chart.range*.75));draw();return}
  const from=pos.clone()
  const amount=travelDistance()/f
- pos.addScaledVector(right,-dx*amount).addScaledVector(up,dy*amount)
+ pos.addScaledVector(right,dx*amount).addScaledVector(up,dy*amount)
  safePosition(from);moved()
 }
 function turn(dx,dy){
  if(window.visit?.active)return
  if(chart){pan(dx,dy);return}
- pointCamera.rotateY(dx/f);pointCamera.rotateX(dy/f);eyeBasis();moved()
+ // The camera looks along -Z. A rightward turn is negative local yaw.
+ pointCamera.rotateY(-dx/f);pointCamera.rotateX(dy/f);eyeBasis();moved()
 }
 function aim(){
  const goal=selected?starPosition(selected):center(focus)
@@ -603,4 +604,11 @@ function tickSky(){
 setInterval(tickSky,10000)
 document.addEventListener('visibilitychange',tickSky)
 updateFrame();resize();setLocation(focus,118,-3,11468);draw()
-pointsFile('near').then(()=>pointsFile('deep')).catch(()=>{tip='Katalog bintang belum lengkap'})
+let orbitLoaded=false
+function loadOrbit(){
+ if(orbitLoaded)return
+ orbitLoaded=true
+ loadEarthMaps()
+ pointsFile('near').then(()=>pointsFile('deep')).catch(()=>{tip='Katalog bintang belum lengkap'})
+}
+if(location.hash!=='#sanur')loadOrbit()

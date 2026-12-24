@@ -7,7 +7,7 @@ window.visit=(()=>{
  const hands=new Map(),keys=new Set()
  let active=false,garden=null,onFoot=false,level=1,east=0,south=0,yaw=0,pitch=.12
  let direction=[0,0],stickId,stepTime=0,transition=0,walking=0,quick=false,rest=0
- let lastFrame=0,motionScale=1,blocked=false
+ let phase=0,idle=0,lastFrame=0,motionScale=1,blocked=false
  let photoX=0,photoZ=0,span=180,showTrip=false,prevTap=0
  const {max,min,abs,cos,sin}=Math
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -46,9 +46,9 @@ window.visit=(()=>{
    lastFrame=0;quick=false;refresh()
   },190)
  }
- function start(atSite=false){
+ function start(atSite=false,instant=false){
   if(active)return
-  prepare()
+  if(!instant)prepare()
   const enter=()=>{
    stopMotion();clearTimeout(timer)
    terrainJob=null
@@ -56,44 +56,44 @@ window.visit=(()=>{
    active=showTrip=true;panel.hidden=false
    document.body.classList.add('visiting')
    const initial=min(22400*min(W,H)/f,58000*min(W,H)/max(W,H))
+   if(!garden)garden=buildGarden()
+   if(instant){descend(true);return}
    showPhoto(initial)
-   if(!garden)garden=buildGarden(refresh)
    animate(2800,t=>{span=initial*(49/initial)**t},descend)
   }
-  if(atSite===true)enter()
+  if(atSite===true||instant)enter()
   else goBody(bodies[0],minHeight(bodies[0]),sanur[1],sanur[2],enter)
  }
  function showPhoto(size=150){
+  clearTimeout(idle);setQuiet(false)
   prepare();onFoot=false;panel.classList.remove('garden')
   photoX=photoZ=0;span=size
   $('#kind').textContent='FOTO DRONE · 2026'
   change.textContent='Masuk taman 3D · 1 m　↓'
   refresh()
  }
- function descend(){
+ function descend(instant=false){
   stop()
-  if(!garden)garden=buildGarden(refresh)
   onFoot=true;panel.classList.add('garden')
   $('#kind').textContent='ILUSTRASI 3D'
-  change.textContent='↑　Lihat foto drone'
+  change.textContent='Lihat foto drone　↗'
   blocked=false;east=0;south=9;yaw=0;level=32;pitch=-1.36
+  if(instant){level=1;pitch=.13;refresh();return}
   animate(2350,t=>{
    level=32**(1-t)
    pitch=-1.36+1.49*t
   })
  }
  function leave(){
-  stop();halt();active=false;panel.hidden=true
+  stop();halt();setQuiet(false);clearTimeout(idle);active=false;panel.hidden=true
   document.body.classList.remove('visiting')
-  renderer.shadowMap.enabled=false
-  renderer.shadowMap.autoUpdate=true
   $('#sky').style.opacity='1';overlay.style.visibility='visible'
   c.style.visibility='visible'
   if(location.hash==='#sanur')history.replaceState(null,'',location.pathname+location.search)
   hands.clear();prevTap=0;tapStart=null
   // Restore both canvas sizes, even if only the Three.js canvas changed.
   renderer.setSize(c.width,c.height,false)
-  tickSky();home()
+  loadOrbit();tickSky();home()
  }
  function photo(W,H){
   const px=min(W,H)/span
@@ -143,8 +143,18 @@ window.visit=(()=>{
    photo(W,H);return
   }
   if(renderer.domElement.width!==w||renderer.domElement.height!==h)renderer.setSize(w,h,false)
-  garden.render(east,level+.067,south,yaw,pitch,quick)
+  garden.render(east,level+.067,south,yaw,pitch,quick,reduced?0:now*.001)
+  clearTimeout(idle)
+  if(!quick&&!reduced&&!document.hidden&&!dialog.open){
+   // Let slower GPUs finish before animating the breeze and pond again.
+   requestAnimationFrame(t=>{
+    if(onFoot&&active&&!quick&&t-now<110&&!walking&&!transition&&!dialog.open){
+     idle=setTimeout(refresh,Math.max(44,2*(t-now)))
+    }
+   })
+  }
   height.textContent='↑ '+level.toLocaleString('id',{maximumFractionDigits:1})+' m'
+  hint.classList.toggle('blocked',blocked)
   hint.textContent=blocked?'Geser ke jalur terbuka atau ketuk ◎':level>1.08?'Cubit untuk mengubah ketinggian':'Geser untuk menoleh · Joystick untuk jalan'
  }
  function free(a,b,h=level){
@@ -221,9 +231,9 @@ window.visit=(()=>{
  }
  function drag(dx,dy,two=false){
   const d=min(innerWidth,innerHeight)
-  if(!onFoot){photoX-=dx*span/d;photoZ-=dy*span/d}
-  else if(two)move(-dx*max(level,4)/d,-dy*max(level,4)/d)
-  else{yaw+=dx*1.4/d;pitch=clamp(pitch+dy*1.4/d,-1.54,1.48)}
+  if(!onFoot){photoX+=dx*span/d;photoZ-=dy*span/d}
+  else if(two)move(dx*max(level,4)/d,-dy*max(level,4)/d)
+  else{yaw-=dx*1.4/d;pitch=clamp(pitch+dy*1.4/d,-1.54,1.48)}
   motionFrame()
  }
  function pair(){
@@ -264,14 +274,28 @@ window.visit=(()=>{
   else showPhoto()
   refresh()
  }
+ function setQuiet(quiet){
+  panel.classList.toggle('quiet',quiet)
+  $('#quiet').setAttribute('aria-pressed',quiet)
+  $('#quiet').setAttribute('aria-label',quiet?'Tampilkan kontrol':'Sembunyikan kontrol')
+ }
+ $('#quiet').onclick=()=>setQuiet(!panel.classList.contains('quiet'))
+ $('#daytime').onclick=()=>{
+  phase=(phase+1)%3
+  garden.lighting(phase)
+  $('#daytime span').textContent=['Pagi','Siang','Senja'][phase]
+  refresh()
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+ dialog.addEventListener('close',refresh)
  $('#leave').onclick=leave
  change.onclick=()=>{stop();halt();if(onFoot)showPhoto();else descend()}
  $('#land').onclick=()=>start()
  $('#source').onclick=()=>{
   stop();halt()
-  showPanel('<small>BALI · INDONESIA</small><h2>Sanur</h2><p>Citra satelit Landsat WELD tahun 2000 dari NASA GIBS melengkapi tepi area pemetaan. BPBD mengambil foto drone pada 10–17 Juni 2026 untuk pemetaan risiko tsunami. Resolusi sumber sekitar 5 cm per piksel. Citra telah dipotong, diproyeksikan ulang dan dikompresi. Ketajaman berubah sesuai area.</p><p><a href="https://api.openaerialmap.org/meta/6a6a4bbd7db1a530ba4f5bed">BPBD · OpenAerialMap</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p><p>Taman 3D adalah ilustrasi bebas yang terinspirasi Bali. Pepohonan, bangunan, dan jalur tidak mewakili kondisi asli. Kamera terendah berada 1 meter di atas jalur batu. Gunakan joystick atau WASD untuk berjalan dan geser layar untuk menoleh. Tombol + dan − mengatur ketinggian. ◎ kembali ke titik awal.</p><p>Tekstur dan langit dari <a href="https://polyhaven.com/license">Poly Haven · CC0</a>. <a href="land/credits.txt">Daftar sumber</a>.</p>')
+  showPanel('<small>BALI · INDONESIA</small><h2>Sanur</h2><p>Citra satelit Landsat WELD tahun 2000 dari NASA GIBS melengkapi tepi area pemetaan. BPBD mengambil foto drone pada 10–17 Juni 2026 untuk pemetaan risiko tsunami. Resolusi sumber sekitar 5 cm per piksel. Citra telah dipotong, diproyeksikan ulang dan dikompresi. Ketajaman berubah sesuai area.</p><p><a href="https://api.openaerialmap.org/meta/6a6a4bbd7db1a530ba4f5bed">BPBD · OpenAerialMap</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p><p>Taman 3D adalah ilustrasi bebas yang terinspirasi Bali. Pepohonan, bangunan, dan jalur tidak mewakili kondisi asli. Kamera terendah berada 1 meter di atas jalur batu. Gunakan joystick atau WASD untuk berjalan dan geser layar untuk menoleh. Tombol + dan − mengatur ketinggian. ◎ kembali ke titik awal.</p><p>Ketuk tombol cahaya untuk berganti antara pagi, siang, dan senja. Bentuk, bahan, air, dan langit taman dibuat melalui kode Three.js dan shader WebGL. <a href="land/credits.txt">Daftar sumber</a>.</p>')
  }
- return {start,paint,get active(){return active},get state(){return {level,east,south,yaw,pitch,span,onFoot,showTrip}}}
+ return {start,paint,get active(){return active},get state(){return {level,east,south,yaw,pitch,span,onFoot,showTrip,phase,photoX}}}
 })()
 
-if(location.hash==='#sanur')window.visit.start()
+if(location.hash==='#sanur')window.visit.start(false,true)

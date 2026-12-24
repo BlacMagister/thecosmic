@@ -1,5 +1,5 @@
 <!doctype html><html lang=id><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>The Cosmic · Atlas Planet</title>
-<link rel=stylesheet href=style.css?v=7>
+<link rel=stylesheet href=style.css?v=8>
 <canvas id=sky></canvas><canvas id=planets></canvas><canvas id="space"></canvas>
 <header><b><svg width="40" height="36" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="20" cy="18" r="12"/><ellipse cx="20" cy="18" rx="21" ry="5" transform="rotate(-35 20 18)"/><circle cx="9" cy="5" r="1" fill="white"/></svg>THE COSMIC</b><button id=find aria-label="Cari planet"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="6.5"/><path d="M14 14l6 6"/></svg></button><button id=star aria-label="Lokasi favorit">☆</button><button id=info aria-label="Informasi">ⓘ</button></header>
 <section><small>ATLAS PLANET</small><h1>Bumi</h1><output></output></section>
@@ -13,6 +13,9 @@
   <button id="source" aria-label="Data dan cara bermain">ⓘ</button>
  </div>
  <div id="height"></div>
+ <button id="quiet" aria-label="Sembunyikan kontrol" aria-pressed="false">
+  <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></svg>
+ </button>
  <div class="groundTools">
   <button id="nearer" aria-label="Turun lebih dekat">+</button>
   <button id="higher" aria-label="Naik lebih tinggi">−</button>
@@ -21,9 +24,15 @@
  <div id="stick" role="group" aria-label="Joystick jalan"><div></div></div>
  <div class="visitBottom">
   <div id="groundHint"></div>
-  <button id="change"></button>
+  <div class="visitOptions">
+   <button id="daytime" aria-label="Ganti cahaya">
+    <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    <span>Pagi</span>
+   </button>
+   <button id="change"></button>
+  </div>
   <a id="credit" target="_blank" rel="noopener" href="https://map.openaerialmap.org/#/115.26215,-8.6921,18/square/6a6a4bbd7db1a530ba4f5bed">Foto © BPBD · OpenAerialMap · CC BY 4.0</a>
  </div>
 </div>
 <dialog><button id=close aria-label=Tutup>×</button><article></article></dialog>
-<script src=astronomy.browser.min.js defer></script><script src=orbits.js?v=7 defer></script><script src=three.min.js?v=7 defer></script><script src=app.js?v=7 defer></script><script src=atlas.js?v=7 defer></script><script src=flight.js?v=7 defer></script><script src=garden.js?v=7 defer></script><script src=visit.js?v=7 defer></script></html>
+<script src=astronomy.browser.min.js defer></script><script src=orbits.js?v=8 defer></script><script src=three.min.js?v=8 defer></script><script src=app.js?v=8 defer></script><script src=atlas.js?v=8 defer></script><script src=flight.js?v=8 defer></script><script src=light.js?v=8 defer></script><script src=garden.js?v=8 defer></script><script src=visit.js?v=8 defer></script></html>

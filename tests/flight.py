@@ -43,9 +43,13 @@ with sync_playwright() as p:
     old=js('pos.toArray()')
     gesture([(95,400),(180,400)],[(135,440),(220,440)])
     assert old!=js('pos.toArray()')
-    old=js('rot.toArray()')
-    gesture([(150,420)],[(188,420)])
-    assert old!=js('rot.toArray()')
+    for dx in [38, -38]:
+        js('window.beforeRight=right.clone()')
+        gesture([(150,420)],[(150+dx,420)])
+        # Project the view onto its old right vector, even above a tilted Earth.
+        component=js('dir.dot(window.beforeRight)')
+        assert component*dx>0, (dx,component)
+        print('Orbit swipe',dx,'lateral view',component,flush=True)
     page.click('#info')
     page.get_by_text('Jelajahi Bromo').click()
     page.wait_for_function('!moving && relief[2]>0 && active?.level>=9 && cache.size>0')

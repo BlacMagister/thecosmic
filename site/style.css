@@ -108,3 +108,20 @@ header,section,footer{text-shadow:0 1px 5px #000}
 #stick div{width:44px;height:44px;border-radius:50%;background:#fff9;box-shadow:0 4px 12px #01223544;border:1px solid #fffd}
 #visit:not(.garden) #stick,.garden #credit{display:none}
 @media(max-height:600px){#msg,#groundHint{display:none}#stick{bottom:7%}.visitBottom{bottom:3%}#height{top:20%}#orbitActions button{padding:0 9px;height:30px}#land{height:34px}}
+.visitOptions{display:flex;gap:10px}
+#quiet{position:absolute;right:5%;top:calc(max(3%,env(safe-area-inset-top)) + 54px);background:#07162390}
+#daytime{display:none;gap:7px;padding:0 16px;width:auto;height:45px;font-size:14px;background:#1c1712ad;border-color:#ffedcb66;color:#fff0c9}
+.garden #daytime{display:flex}
+#visit.garden{background:linear-gradient(#0a0d1d82,transparent 20%,transparent 75%,#0e0a0859)}
+.garden #visitTitle small{color:#ffe7b5}
+.garden #change{background:#fff2d7;color:#34271a;padding:0 18px}
+.garden #groundHint,.garden #height,.garden button:not(#change){background-color:#15171894;border-color:#fff6da55}
+.garden #groundHint{animation:fadeHelp 1s 8s forwards}
+@keyframes fadeHelp{to{opacity:0}}
+.garden #groundHint.blocked{opacity:1;animation:none}
+#visit.quiet{background:none}
+#visit.quiet>:not(#touchArea,#quiet){display:none}
+#visit.quiet #quiet{opacity:.25;top:max(3%,env(safe-area-inset-top))}
+#visit.quiet #quiet:hover{opacity:.9}
+@media(max-height:550px){#quiet{right:calc(5% + 52px);top:max(3%,env(safe-area-inset-top))}.groundTools{top:54%}#height{top:62px}}
+#visit:not(.garden) #quiet{display:none}
