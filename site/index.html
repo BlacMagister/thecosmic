@@ -1,9 +1,29 @@
 <!doctype html><html lang=id><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>The Cosmic · Atlas Planet</title>
-<link rel=stylesheet href=style.css?v=6>
+<link rel=stylesheet href=style.css?v=7>
 <canvas id=sky></canvas><canvas id=planets></canvas><canvas id="space"></canvas>
 <header><b><svg width="40" height="36" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="20" cy="18" r="12"/><ellipse cx="20" cy="18" rx="21" ry="5" transform="rotate(-35 20 18)"/><circle cx="9" cy="5" r="1" fill="white"/></svg>THE COSMIC</b><button id=find aria-label="Cari planet"><svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="6.5"/><path d="M14 14l6 6"/></svg></button><button id=star aria-label="Lokasi favorit">☆</button><button id=info aria-label="Informasi">ⓘ</button></header>
 <section><small>ATLAS PLANET</small><h1>Bumi</h1><output></output></section>
 <aside><button id=plus aria-label="Perbesar">+</button><button id=minus aria-label="Perkecil">−</button><button id=reset aria-label="Kembali ke Bumi">◎</button><button id=tilt aria-label="Cakrawala">◒</button><button id=turn aria-label="Pusatkan pandangan" hidden>⟳</button></aside>
-<footer><button id=system hidden></button><div id=msg>Memuat orbit…</div><button id=explore>Bintang terdekat　↗</button><button id=light>☀　Cahaya alami</button></footer>
+<footer><button id=system hidden></button><div id=msg>Memuat orbit…</div><button id=land hidden><span>Sanur, Bali</span>Turun ke 1 m　↓</button><div id=orbitActions><button id=explore>Bintang terdekat　↗</button><button id=light>☀　Cahaya alami</button></div></footer>
+<div id="visit" hidden>
+ <div id="touchArea"></div>
+ <div class="visitTop">
+  <button id="leave" aria-label="Kembali ke orbit">‹ <span>Orbit</span></button>
+  <div id="visitTitle"><small id="kind"></small><strong>Sanur, Bali</strong></div>
+  <button id="source" aria-label="Data dan cara bermain">ⓘ</button>
+ </div>
+ <div id="height"></div>
+ <div class="groundTools">
+  <button id="nearer" aria-label="Turun lebih dekat">+</button>
+  <button id="higher" aria-label="Naik lebih tinggi">−</button>
+  <button id="aim" aria-label="Kembali ke posisi awal">◎</button>
+ </div>
+ <div id="stick" role="group" aria-label="Joystick jalan"><div></div></div>
+ <div class="visitBottom">
+  <div id="groundHint"></div>
+  <button id="change"></button>
+  <a id="credit" target="_blank" rel="noopener" href="https://map.openaerialmap.org/#/115.26215,-8.6921,18/square/6a6a4bbd7db1a530ba4f5bed">Foto © BPBD · OpenAerialMap · CC BY 4.0</a>
+ </div>
+</div>
 <dialog><button id=close aria-label=Tutup>×</button><article></article></dialog>
-<script src=astronomy.browser.min.js defer></script><script src=orbits.js?v=6 defer></script><script src=three.min.js defer></script><script src=app.js?v=6 defer></script><script src=atlas.js?v=6 defer></script><script src=flight.js?v=6 defer></script></html>
+<script src=astronomy.browser.min.js defer></script><script src=orbits.js?v=7 defer></script><script src=three.min.js?v=7 defer></script><script src=app.js?v=7 defer></script><script src=atlas.js?v=7 defer></script><script src=flight.js?v=7 defer></script><script src=garden.js?v=7 defer></script><script src=visit.js?v=7 defer></script></html>

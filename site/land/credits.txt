@@ -1,0 +1,35 @@
+The Cosmic · Sanur, Bali
+Pusat citra 8,69210° LS dan 115,26215° BT
+
+sanur2400.webp, sanur720.webp, sanur256.webp, sanur96.webp
+© BPBD, Sanur_Tsunami_Risk_Reduction_BPBD_Bali, 10–17 Juni 2026
+OpenAerialMap, CC BY 4.0
+https://api.openaerialmap.org/meta/6a6a4bbd7db1a530ba4f5bed
+https://creativecommons.org/licenses/by/4.0/
+Resolusi sumber sekitar 0,04992 meter per piksel. Citra dipotong, diproyeksikan
+ulang, disampel pada empat tingkat detail dan dikompresi sebagai WebP.
+Area di luar cakupan pemetaan menggunakan citra satelit yang lebih lama.
+
+sanur60000.webp
+NASA GIBS, Landsat WELD Corrected Reflectance True Color Global Annual,
+2000-12-01, EPSG 4326, 31.25m, tingkat 11. Ubin baris 699–703 dan kolom
+2097–2101 digabungkan, dipotong, disampel ulang dan dikompresi sebagai WebP.
+https://www.earthdata.nasa.gov/centers/gibs
+
+Taman 3D
+Model bangunan, tanaman, bukit dan kolam dibuat khusus untuk ilustrasi.
+Tata letak dan bentuknya tidak menggambarkan bangunan nyata di Sanur.
+
+Bahan dan langit dari Poly Haven, CC0, diubah ukurannya dan dikompresi.
+https://polyhaven.com/license
+https://polyhaven.com/a/clay_roof_tiles_02
+https://polyhaven.com/a/concrete_moss
+https://polyhaven.com/a/fern_02 (tekstur dan mask untuk fern.webp)
+https://polyhaven.com/a/fine_grained_wood
+https://polyhaven.com/a/grass_ground
+https://polyhaven.com/a/island_tree_01 (potongan daun untuk island_leaf.webp)
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (sky.webp)
+https://polyhaven.com/a/mossy_stone_wall
+https://polyhaven.com/a/palm_tree_bark
+https://polyhaven.com/a/reed_roof_04
+https://polyhaven.com/a/stone_pavers

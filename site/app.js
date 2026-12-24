@@ -201,7 +201,7 @@ function detail(){
  pump()
 }
 function pump(){
- if(w||z<5||!active||chart)return
+ if(w||z<5||!active||chart||window.visit?.active)return
  const {queue,loaded,level}=active
  for(const {key,i,k} of queue){
   if(loaded.has(key))continue

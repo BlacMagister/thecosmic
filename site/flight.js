@@ -235,7 +235,7 @@ function terrain(){
 }
 function loadArea(){
  clearTimeout(timer)
- if(!w&&z>=5&&!chart){
+ if(!w&&z>=5&&!chart&&!window.visit?.active){
   const fetchArea=()=>{detail();terrain()}
   if(performance.now()-lastPlan>=140)fetchArea()
   else timer=setTimeout(fetchArea,145)
@@ -249,6 +249,7 @@ function starPosition(h){return vec(h.X,-h.Y,h.Z)}
 function circle(u,v,r,color){
  ctx.fillStyle=color;ctx.beginPath();ctx.arc(u,v,r,0,Math.PI*2);ctx.fill()
 }
+const sanur=['Sanur · 1 m',115.26215,-8.6921]
 function labelObjects(){
  markers=[]
  const boxes=[]
@@ -294,11 +295,13 @@ function labelObjects(){
   label(b.name,{u:b.point.u,v:b.point.v+b.point.size},9+5*strength,strength,()=>goBody(b),b===focus)
  }
  if(w===0&&z>3){
-  for(const [name,lng,lat] of sites){
+  for(const [name,lng,lat] of [sanur,...sites]){
    const out=radial(focus,lng,lat),site=center(focus).addScaledVector(out,focusRadius(focus))
    const p=screen(site)
    if(!p||out.dot(pos.clone().sub(site))<0)continue
-   label(name,p,12,clamp((z-3)/4,0,1),()=>destination(lng,lat))
+   const landing=name===sanur[0]
+   if(landing)circle(p.u,p.v,3.5,'#95fff0')
+   label(name,p,landing?14:12,clamp((z-3)/4,0,1),landing?()=>window.visit.start():()=>destination(lng,lat),landing)
   }
  }
 }
@@ -308,6 +311,7 @@ function hud(){
  document.body.classList.toggle('far',far||!!chart)
  document.body.classList.toggle('inStars',distant||!!chart)
  $('#light').hidden=w!==0||far
+ $('#land').hidden=!!(w||far||chart||selected)
  $('#turn').hidden=!!chart
  $('#system').hidden=!selected||!axes(selected).length
  $('#system').textContent='Lihat skala orbit　↗'
@@ -325,6 +329,7 @@ function hud(){
 }
 function paint(now){
  pending=false
+ if(window.visit?.active){window.visit.paint(now);return}
  if(moving&&lastRender){
   const frame=now-lastRender
   if(frame>40&&frame<240)quality=Math.max(.78,quality-.12)
@@ -391,6 +396,12 @@ function travelDistance(){
  return near
 }
 function dolly(logFactor,u=cx,v=cy){
+ if(window.visit?.active)return
+ // Only continue past the orbital floor if the user is targeting Sanur.
+ if(logFactor>0&&w===0&&z>510&&!chart&&!tilted&&Math.abs(x-sanur[1])<.011&&Math.abs(y-sanur[2])<.011){
+  window.visit.start(true)
+  return
+ }
  if(chart){zoomChart(Math.exp(logFactor));return}
  const from=pos.clone(),r=rayAt(u,v)
  const distance=travelDistance()
@@ -403,6 +414,7 @@ function dolly(logFactor,u=cx,v=cy){
  moved()
 }
 function pan(dx,dy){
+ if(window.visit?.active)return
  if(chart){chart.offset=clamp(chart.offset-dx/chart.px,0,Math.max(0,chart.max-chart.range*.75));draw();return}
  const from=pos.clone()
  const amount=travelDistance()/f
@@ -410,6 +422,7 @@ function pan(dx,dy){
  safePosition(from);moved()
 }
 function turn(dx,dy){
+ if(window.visit?.active)return
  if(chart){pan(dx,dy);return}
  pointCamera.rotateY(dx/f);pointCamera.rotateX(dy/f);eyeBasis();moved()
 }
@@ -418,7 +431,7 @@ function aim(){
  const outward=pos.clone().sub(goal).normalize()
  look(outward.clone().negate(),facing(focus,outward));tilted=false
 }
-function animate(ms,fn){
+function animate(ms,fn,done){
  stopMotion()
  const id=motion,t0=performance.now()
  previousTime=t0;lastPos.copy(pos)
@@ -427,12 +440,14 @@ function animate(ms,fn){
   if(motion!==id)return
   const u=duration?clamp((t-t0)/duration,0,1):1
   fn(u*u*(3-2*u))
+  if(motion!==id)return
   eyeBasis();moved()
   if(u<1)requestAnimationFrame(tick)
+  else if(done&&motion===id)done()
  }
  requestAnimationFrame(tick)
 }
-function goBody(b,height=b.radius*1.8,lng,lat){
+function goBody(b,height=b.radius*1.8,lng,lat,done){
  chart=selected=null;focus=b;tilted=false
  const target=center(b),start=pos.clone(),initial=rot.clone()
  const from=Math.max(minHeight(b),cameraHeight(b)),dist=Math.max(minHeight(b),height)
@@ -446,7 +461,7 @@ function goBody(b,height=b.radius*1.8,lng,lat){
   pos.copy(target).addScaledVector(ray,(b.radius+h)/AU)
   look(ray.clone().negate(),facing(b,ray))
   rot.slerp(initial,(1-q)**6)
- })
+ },done)
 }
 function flyTo(h,p=null){
  loadCatalog();chart=null;selected=h;focusPlanet=p;tilted=false
@@ -507,14 +522,14 @@ c.onpointermove=e=>{
  }
 }
 function coast(v){
- if(!v||chart||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if(window.visit?.active||!v||chart||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  let t=performance.now(),elapsed=0
  function tick(now){
   const dt=clamp(now-t,0,30);elapsed+=dt;t=now
   const decay=dt*Math.exp(-elapsed/77)
   if(v.k===undefined)turn(v.dx*decay,v.dy*decay)
   else{dolly(clamp(v.k,-.003,.003)*decay,v.u,v.v);pan(v.dx*decay,v.dy*decay)}
-  if(elapsed<270)inertia=requestAnimationFrame(tick)
+  if(elapsed<270&&!window.visit?.active)inertia=requestAnimationFrame(tick)
  }
  inertia=requestAnimationFrame(tick)
 }
@@ -560,6 +575,7 @@ $('#info').onclick=()=>{
  if(stellar()||chart){starHelp();return}
  const b=focus
  showPanel('<h2>'+b.name+'</h2><p>Jari-jari '+number(b.radius,7)+' km · Dari pusat Bumi '+number(earthDistance(b),6)+' km</p><p>Geser satu jari untuk menoleh, dua jari untuk bergeser. Cubit untuk terbang. ◎ kembali ke Indonesia. Cari nama planet lewat kaca pembesar bila terlalu kecil untuk terlihat.</p>')
+ action('Sanur · Foto drone dan taman 3D',()=>window.visit.start())
  action('Bintang dan sumber data',starHelp)
  for(const [name,lng,lat] of sites)action('Jelajahi '+name,()=>destination(lng,lat))
  article.insertAdjacentHTML('beforeend','<p>Posisi dihitung dari waktu perangkat dengan <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>. Tekstur dan orientasi planet selain Bumi bersifat ilustratif. Peta <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, warna dan ukuran disesuaikan). Citra <a href="https://www.earthdata.nasa.gov/centers/gibs">NASA GIBS</a> Blue Marble 2004 dan Landsat WELD 2000. Relief berdasarkan <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a>, termasuk SRTM, GMTED dan sumber lokal. Bayangan lereng dan kedalaman visual merupakan pendekatan. Ketinggian kamera dihitung dari radius rata-rata planet.</p>')
@@ -576,9 +592,9 @@ $('#star').onclick=()=>{
   })
  }catch{article.textContent='Penyimpanan browser tidak tersedia.'}
 }
-window.onresize=()=>{resize();moved()}
+window.onresize=()=>{if(window.visit?.active){draw();return}resize();moved()}
 function tickSky(){
- if(document.hidden||moving)return
+ if(document.hidden||moving||window.visit?.active)return
  const previous=center(focus)
  refreshSky();updateFrame()
  if(pos.distanceTo(previous)<.01)pos.add(center(focus).sub(previous))
